@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Build the TERMINUS session rootfs (SPEC §9 filesystem model seed).
+# Build the terminus session rootfs (SPEC §9 filesystem model seed).
 #
 # Steps:
 #   1. Fetch + sha256-verify pinned Alpine x86 artifacts (SPEC §10.5, D-001 OQ-003:
 #      v86 emulates 32-bit x86 only, so use the Alpine `x86` port).
-#   2. Assemble an initramfs: Alpine minirootfs 3.22.8 + TERMINUS /init
+#   2. Assemble an initramfs: Alpine minirootfs 3.22.8 + terminus /init
 #      that drops to /bin/sh on the serial console (console=ttyS0).
 #
 # Outputs (gitignored):
@@ -45,7 +45,7 @@ INIT="$OUT/terminus-init"
 # already wired console fds to PID 1, so no settings/cttyhack is required.
 cat > "$INIT" <<'EOF'
 #!/bin/sh
-# TERMINUS P0 init - drop to /bin/sh on serial console
+# terminus P0 init - drop to /bin/sh on serial console
 mount -t proc proc /proc 2>/dev/null
 mount -t sysfs sysfs /sys 2>/dev/null
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || mount -t tmpfs tmpfs /dev
@@ -56,7 +56,7 @@ mount -t tmpfs tmpfs /tmp 2>/dev/null
 mount -t tmpfs tmpfs /run 2>/dev/null
 hostname terminus
 echo ""
-echo "TERMINUS P0 - Alpine Linux $(cat /etc/alpine-release 2>/dev/null || echo '?') (x86)"
+echo "terminus P0 - Alpine Linux $(cat /etc/alpine-release 2>/dev/null || echo '?') (x86)"
 echo "browser -> runtime -> Alpine -> /bin/sh"
 exec /bin/sh -l
 EOF

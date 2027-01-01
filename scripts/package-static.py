@@ -24,10 +24,10 @@ for path in sorted(ASSETS):
 
 (OUT / "index.html").write_text("""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TERMINUS</title><meta http-equiv="refresh" content="0;url=apps/web/"></head>
-<body><p><a href="apps/web/">Open TERMINUS</a></p></body></html>
+<title>terminus</title><meta http-equiv="refresh" content="0;url=apps/web/"></head>
+<body><p><a href="apps/web/">Open terminus</a></p></body></html>
 """)
-(OUT / "404.html").write_text("<!doctype html><meta charset=utf-8><title>Not found</title><p>Not found. <a href='/'>Return to TERMINUS</a>.</p>\n")
+(OUT / "404.html").write_text("<!doctype html><meta charset=utf-8><title>Not found</title><p>Not found. <a href='/'>Return to terminus</a>.</p>\n")
 # Exactly one CSP per path. Nested blob workers are permitted ONLY by the worker's policy.
 headers = [
     "/*",
@@ -44,10 +44,10 @@ for path in ("/", "/index.html", "/apps/web", "/apps/web/", "/apps/web/index.htm
 headers += ["", "/apps/web/p0-worker.js", "  Content-Security-Policy: " + CSP.replace("worker-src 'self';", "worker-src 'self' blob:;")]
 (OUT / "_headers").write_text("\n".join(headers) + "\n")
 (OUT / "licenses").mkdir()
-shutil.copyfile(ROOT / "LICENSE", OUT / "licenses" / "TERMINUS-AGPL-3.0.txt")
+shutil.copyfile(ROOT / "LICENSE", OUT / "licenses" / "terminus-AGPL-3.0.txt")
 shutil.copyfile(ROOT / "runtime/wasm/LICENSE.v86", OUT / "licenses" / "v86.txt")
 (OUT / "licenses" / "sources.txt").write_text(
-    "TERMINUS source & build scripts: https://github.com/had-nu/terminus\n"
+    "terminus source & build scripts: https://github.com/had-nu/terminus\n"
     "v86 source: https://github.com/copy/v86 (npm v86@0.5.553)\n"
     "Alpine Linux 3.22.8 x86: https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86/\n"
     "Alpine package build sources: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.22-stable\n"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TERMINUS - One-command launcher
+# terminus - One-command launcher
 # Usage: ./terminus.sh [build|dev|test|package|clean]
 
 set -euo pipefail
@@ -19,7 +19,7 @@ YELLOW='\033[1;33m'
 RED='\033[0;31m'
 NC='\033[0m'
 
-log() { echo -e "${BLUE}[TERMINUS]${NC} $*"; }
+log() { echo -e "${BLUE}[terminus]${NC} $*"; }
 ok() { echo -e "${GREEN}[✓]${NC} $*"; }
 warn() { echo -e "${YELLOW}[!]${NC} $*"; }
 err() { echo -e "${RED}[✗]${NC} $*"; }
@@ -49,7 +49,7 @@ build_rootfs() {
 }
 
 build_all() {
-    log "Building TERMINUS (runtime + rootfs)..."
+    log "Building terminus (runtime + rootfs)..."
     build_runtime
     build_rootfs
     sha256sum runtime/wasm/libv86.js runtime/wasm/v86.wasm \
@@ -108,7 +108,7 @@ case "${1:-dev}" in
         clean_all
         ;;
     *)
-        echo "TERMINUS - Disposable Alpine Linux in the browser"
+        echo "terminus - Disposable Alpine Linux in the browser"
         echo ""
         echo "Usage: $0 {build|dev|test|package|clean}"
         echo ""

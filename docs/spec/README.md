@@ -1,11 +1,11 @@
-# TERMINUS — Specificação Amigável
+# terminus — Specificação Amigável
 
 > A versão técnica completa (decisions log, open questions, Appendix A–C) vive em
 > [`docs/SPEC.md`](../SPEC.md) — este ficheiro é um resumo legível para humanos.
 
 ---
 
-## O que é o TERMINUS?
+## O que é o terminus?
 
 **Ambientes Alpine Linux descartáveis no browser.**
 - Sem backend nem conta; build local requerido.

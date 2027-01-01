@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/terminus-logo.svg" alt="TERMINUS Logo" width="200">
+  <img src="docs/assets/terminus-logo.svg" alt="terminus Logo" width="200">
 </p>
 
-<h1 align="center">TERMINUS</h1>
+<h1 align="center">terminus</h1>
 
 <p align="center">
   <strong>Ambientes Alpine Linux descartáveis no browser.</strong><br>
@@ -29,7 +29,7 @@
 
 ## O que existe hoje
 
-O TERMINUS é um protótipo local de Alpine Linux 3.22.8 (x86), executado num
+O terminus é um protótipo local de Alpine Linux 3.22.8 (x86), executado num
 Web Worker através de v86 (emulação x86 com WebAssembly). A interface é
 HTML, CSS e JavaScript, sem frameworks ou serviços externos. O ambiente
 arranca só quando o utilizador escolhe **Boot**.

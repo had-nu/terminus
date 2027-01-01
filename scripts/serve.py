@@ -64,5 +64,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("port", type=int, nargs="?", default=5173)
     args = parser.parse_args()
-    print(f"TERMINUS: http://127.0.0.1:{args.port}/apps/web/index.html", flush=True)
+    print(f"terminus: http://127.0.0.1:{args.port}/apps/web/index.html", flush=True)
     ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
