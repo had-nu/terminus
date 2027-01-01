@@ -1,55 +1,131 @@
 <p align="center">
-  <img src="docs/assets/terminus-logo.svg" alt="terminus Logo" width="200">
+  <img src="docs/assets/terminus-logo.svg" alt="terminus logo" width="200">
 </p>
 
 <h1 align="center">terminus</h1>
 
 <p align="center">
-  <strong>Ambientes Alpine Linux descartáveis no browser.</strong><br>
-  Sem backend. Sem conta. Build local.<br>
-  Abres a página → Boot → shell no convidado → Destroy Session.
+  <strong>Disposable Alpine Linux virtual machines in your browser.</strong><br>
+  open.boot.work.close.
 </p>
 
 <p align="center">
-  <a href="https://github.com/had-nu/terminus/actions">
-    <img src="https://img.shields.io/badge/build-passing-brightgreen?style=flat-square" alt="Build">
-  </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square" alt="License">
-  </a>
-  <a href="docs/SPEC.md">
-    <img src="https://img.shields.io/badge/SPEC-v0.2-informational?style=flat-square" alt="Spec">
-  </a>
-  <a href="docs/spec/README.md">
-    <img src="https://img.shields.io/badge/docs-friendly-blueviolet?style=flat-square" alt="Friendly Spec">
+  <a href="https://app.terminus-bvm.workers.dev/">Try terminus</a> ·
+  <a href="docs/forge.md">Current release</a> ·
+  <a href="docs/deployment.md">Deployment</a> ·
+  <a href="LICENSE">AGPL-3.0</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/had-nu/terminus/actions/workflows/build.yml">
+    <img src="https://github.com/had-nu/terminus/actions/workflows/build.yml/badge.svg?branch=develop" alt="Build status on develop">
   </a>
 </p>
 
----
+## Overview
 
-## v0.2.0 — Forge
+terminus provides quick access to a Linux environment for testing commands, exploring tools and carrying out small tasks without preparing a conventional virtual machine. It runs Alpine Linux through v86 and WebAssembly within a dedicated Web Worker on the user's device.
 
-O terminus é uma máquina virtual Alpine Linux descartável no navegador,
-executada num Web Worker através de v86/WebAssembly. O ambiente arranca sob
-pedido, sem backend, conta ou relay de rede.
+The public application is hosted on Cloudflare as static assets only. There is no remote Linux server, account, guest network relay or persistent session storage. Each session is created on demand and can be destroyed when the work is finished.
 
-| Funcionalidade | Forge |
+## Current release: v0.2.0 Forge
+
+| Feature | Available in Forge |
 |---|---|
-| Linux Essentials | BusyBox, edição com vi, hashing, hex, strings e utilitários de shell |
-| Digital Forensics | Perfil opcional com file, nano, jq e OpenSSL, instalados de APKs assinados offline |
-| Terminal | Modo simples ou interativo com xterm.js, TTY, Ctrl+C e histórico da sessão |
-| Ficheiros | Importação/exportação explícita até 1 MiB, SHA-256 e cópias na RAM do convidado |
-| Desempenho | 128 ou 256 MiB de memória guest; assets imutáveis com caminhos por hash |
+| Linux Essentials | BusyBox, `vi`, hashing, hexadecimal inspection and shell utilities |
+| Digital Forensics | Optional profile with `file`, `nano`, `jq` and OpenSSL, installed from signed offline Alpine packages |
+| Terminal | Plain command input or interactive xterm.js terminal with a guest TTY, Ctrl+C and session command history |
+| File transfer | Explicit local import and export, up to 1 MiB per file, with SHA-256 integrity verification |
+| Guest memory | 128 MiB (light) or 256 MiB (standard); these figures exclude browser and emulator overhead |
+| Asset delivery | Optional components loaded only when selected; immutable runtime assets served from content-addressed paths |
 
-O descarte elimina o estado ativo da VM e os buffers da aplicação, mas não
-constitui eliminação forense de caches, swap ou registos do dispositivo.
-Não utilizar para executar malware nem tratar evidências sensíveis num
-computador que não se controla.
+## Getting started
 
-## Quickstart
+Open <https://app.terminus-bvm.workers.dev/> in a Chromium-based browser. No installation or registration is required.
 
-Requisitos de build: Bash, Python 3, curl, tar e coreutils. Não é necessário
-Docker, npm, root ou instalar uma VM no host.
+1. Select **Linux Essentials** or **Digital Forensics** and choose the guest memory allocation.
+2. Select **Boot** to start a new Linux session.
+3. Enter commands in the plain terminal, or select **Interactive terminal** to use an editor such as `vi` or `nano` (the latter requires the Digital Forensics profile).
+4. Save any files you wish to keep, then select **Destroy Session**.
+
+For example:
+
+```sh
+cat /etc/alpine-release
+uname -m
+cat /proc/meminfo
+```
+
+### Local file transfer
+
+Open **Local file transfer**, choose a file and select **Stage import**. In the guest:
+
+```sh
+forge import
+ls -l /work/inbox
+sha256sum /work/inbox/example.txt
+```
+
+The imported file is a separate, read-only copy in the guest. The host original is not mounted or modified. Guest root can still modify its own copies, so this is not a forensic write blocker.
+
+To edit the file, create a working copy or a new document:
+
+```sh
+cp /work/inbox/example.txt /work/outbox/example-copy.txt
+vi /work/outbox/notes.txt
+```
+
+To export a file, select **Arm export** and run:
+
+```sh
+forge export /work/outbox/notes.txt
+```
+
+Check the displayed file size and SHA-256, then select **Download file**. Downloads are explicitly saved to the local device; complete them before destroying the session. See the [Forge documentation](docs/forge.md) for the transfer protocol and its limitations.
+
+## Architecture
+
+```text
+                  User's browser
+  +-------------------+     +-------------------------+
+  | Main thread       |     | Dedicated Web Worker    |
+  | HTML/CSS/JS       |<--->| v86 / WebAssembly       |
+  | Optional xterm.js |     | Alpine Linux guest      |
+  +-------------------+     | UART0: terminal         |
+       postMessage          | UART1: local file I/O   |
+                             +-------------------------+
+```
+
+The main thread handles the user interface and local file selection. The Web Worker runs the emulator and guest operating system. Terminal input and output use the first virtual serial port, while a separate, bounded byte protocol carries file transfers over the second port. The interface and worker communicate through `postMessage`.
+
+The hosting service distributes static files; it does not execute guest commands. Boot images are fetched on demand and immutable runtime assets can be cached using their content hashes. A session is held in memory rather than retained in browser storage by the application.
+
+## Privacy and security boundaries
+
+- No application account, login, telemetry or persistent session storage.
+- No command execution on a remote server and no guest network relay.
+- Files remain on the device; transfers are explicit, bounded and checked with SHA-256.
+- Destroying a session terminates the worker and clears the active VM state and application buffers. Exported files remain on the device.
+- Static hosting may still record asset requests, and browser caches, swap or system logs are outside the application's control. Session destruction is not secure erasure.
+
+The browser, emulator, guest images and hosting origin are part of the trust boundary. terminus is not a malware sandbox, an enterprise isolation boundary or a forensic write blocker. Do not execute malware or process sensitive evidence on an untrusted device. See [Forge](docs/forge.md) and the [security and performance review](docs/security-performance.md).
+
+## Browser and device requirements
+
+| Requirement | Current support |
+|---|---|
+| Browser | Chromium-based browsers have been tested; other browser engines remain unvalidated |
+| WebAssembly and Web Workers | Required |
+| Guest architecture | 32-bit x86 (i686), using the Alpine `x86` port |
+| Guest memory | 128 or 256 MiB, plus browser overhead |
+| Network | Required to retrieve static assets; no guest network access |
+| Mobile | Plain terminal and local file transfer tested in an emulated 414 × 896 viewport; the interactive terminal still requires horizontal scrolling on narrow screens |
+
+For the best experience with full-screen editors, use a desktop browser. Physical mobile devices and virtual keyboards have not yet been comprehensively tested.
+
+## Building locally
+
+The build requires Bash, Python 3, curl, tar and coreutils. Docker, npm, root privileges and a host VM are not required for the build.
 
 ```bash
 git clone https://github.com/had-nu/terminus.git
@@ -59,196 +135,88 @@ git switch develop
 ./terminus.sh dev
 ```
 
-Abre `http://127.0.0.1:5173/apps/web/index.html` e escolhe **Boot**.
-O servidor local publica apenas os recursos necessários e escuta apenas
-na interface de loopback.
+Open <http://127.0.0.1:5173/apps/web/index.html>. The local development server binds to loopback and serves an allowlist of application and runtime assets.
+
+Available commands:
+
+| Command | Purpose |
+|---|---|
+| `./terminus.sh build` | Fetch and verify dependencies, then assemble the runtime and both guest images |
+| `./terminus.sh dev` | Build if needed and start the local static server |
+| `./terminus.sh test` | Run the main Chromium browser regression suite |
+| `./terminus.sh package` | Generate `dist/terminus-static.zip` for static hosting |
+| `./terminus.sh clean` | Remove generated build artefacts |
+
+Dependency versions and SHA-256/SHA-512 checksums are pinned. The build fails if an input does not match its expected hash. See [reproducibility](docs/reproducibility.md) and [Forge package provenance](docs/forge-packages.md).
+
+### Testing
+
+With Node.js, Python 3 and a Python virtual environment (where required), install the browser test dependencies:
 
 ```sh
-cat /etc/alpine-release
-uname -m
-ls -la /proc/self/fd
-cat /proc/meminfo
+python3 -m pip install playwright==1.62.0
+python3 -m playwright install chromium
 ```
 
-Para parar, escolhe **Destroy Session**. É possível cancelar o arranque
-ou destruir uma sessão ocupada; o conteúdo do terminal é limpo.
-Para reconstruir os artefactos, `./terminus.sh clean && ./terminus.sh build`.
-
-## Transferência de ficheiros
-
-Depois de Boot, abre **Local file transfer**. Seleciona o ficheiro e
-**Stage import**; no terminal executa:
+Run the maintained regression suites:
 
 ```sh
-forge import
-ls -l /work/inbox
-sha256sum /work/inbox/ficheiro.bin
+./terminus.sh test
+node scripts/test-transfer-protocol.js
+python3 scripts/test-forge.py
+python3 scripts/test-interactive.py
+python3 scripts/test-profiles.py
+./terminus.sh package
+python3 scripts/test-static.py
 ```
 
-A cópia importada fica em modo de leitura no convidado. Para editar, cria
-uma cópia de trabalho, ou gera um documento novo com **Interactive terminal**.
+CI compares two builds, runs the browser tests and retains the static distribution as a build artefact. The earlier P0 test archive is preserved for reference, rather than treated as the current test suite.
 
-```sh
-cp /work/inbox/ficheiro.bin /work/outbox/copia.bin
-vi /work/outbox/notas.txt
-```
+## Project structure
 
-Para exportar, escolhe **Arm export** e executa
-`forge export /work/outbox/notas.txt`. Confirma a dimensão e SHA-256, e
-clica **Download file**. O ficheiro é descarregado no dispositivo local.
-Guarda as saídas antes de destruir a sessão.
-
-Ver [Forge](docs/forge.md) para limites, arquitetura, testes e riscos.
-
----
-
-## Como funciona (30 segundos)
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      O TEU BROWSER                           │
-│  ┌──────────────────┐         ┌──────────────────────────┐  │
-│  │  Main Thread     │         │  Web Worker (isolado)    │  │
-│  │  (UI / JS + xterm opcional) │ ←──→    │  v86 (x86 → WASM JIT)    │  │
-│  │                  │ postMsg │  Alpine kernel + initrd  │  │
-│  └──────────────────┘         │  serial console (ttyS0)  │  │
-│                               └──────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
-```
-
-- **Main thread** = só UI. HTML/CSS/JavaScript, botões, estado de sessão e xterm.js sob pedido.
-- **Web Worker** = runtime Linux completo. Kernel 32-bit, userspace Alpine, serial bridge.
-- **Comunicação** = `postMessage` / `MessageChannel` (protocolo tipado em `packages/protocol`).
-- **Persistência de sessão** = nenhuma na aplicação; não constitui garantia de apagamento seguro no host.
-
----
-
-## Requisitos
-
-| Requisito | Mínimo |
-|-----------|--------|
-| Browser | Chromium testado; outros browsers por validar |
-| WASM | Sim (todos os browsers modernos) |
-| SharedArrayBuffer | **não necessário** (v86 não usa) |
-| COOP/COEP headers | **não necessário** |
-| Memória RAM | 128 ou 256 MiB de memória guest + overhead do browser |
-| Rede | Assets locais no arranque; sem relay de rede do convidado |
-
-> **Nota:** v86 emula **x86 de 32-bit apenas** (Pentium 4-class). O Alpine `x86` (i686) é a porta suportada — não x86_64.
-
----
-
-## Scripts disponíveis
-
-Para correr os testes, instala Playwright e Chromium num ambiente Python: `python3 -m pip install playwright==1.62.0` e `python3 -m playwright install chromium`. Em sistemas com Python gerido, usa um venv.
-
-| Comando | O que faz |
-|---------|-----------|
-| `./terminus.sh` | Build se necessário + dev server (default) |
-| `./terminus.sh build` | Constrói tudo: rootfs + initramfs + vendor v86 (pins sha256) |
-| `./terminus.sh dev` | Servidor estático em `http://localhost:5173` |
-| `./terminus.sh test` | Corre testes de prompt (Playwright + Chromium) |
-| `./terminus.sh clean` | Remove artefactos de build |
-| `npm run build:p0` | Alias para build completo (rootfs + runtime) |
-| `npm run build:rootfs` | Só rootfs/initramfs (fetch Alpine + assemble) |
-| `npm run build:runtime` | Só vendor v86 + BIOS (arquivo npm com SHA-512 fixo) |
-| `npm run dev` | Servidor estático local com allowlist e CSP |
-| `npm run test:p0` | Headless test (Playwright + Chromium) — evidência de boot |
-
-Os scripts de build são **reprodutíveis**:
-- Pins de versão + SHA-256/SHA-512 no topo de cada script
-- Falham se o hash não bater (supply-chain protection)
-- Artefactos gerados em `runtime/` (gitignored — reconstrói com `./terminus.sh build`)
-
----
-
-## Estrutura do projeto
-
-```
+```text
 terminus/
-├── terminus.sh              # Launcher único (build, dev, test, clean)
-├── apps/web/                # Forge: interface vanilla e terminal xterm opcional
-├── runtime/
-│   ├── alpine/              # Kernel, initramfs, rootfs, BIOS (reconstruídos pelos scripts)
-│   ├── wasm/                # v86 runtime (vendored, pinned)
-│   └── filesystem/          # P2: base imutável + overlay CoW
-├── packages/
-│   ├── protocol/            # Mensagens tipadas main↔worker
-│   ├── session/             # Lifecycle NEW → DESTROYED
-│   └── terminal/            # xterm wiring (P1)
-├── recipes/                 # 6 environment.yaml declarativos (D-003)
-├── docs/
-│   ├── spec/README.md       # Spec amigável (este ficheiro em formato legível)
-│   ├── SPEC.md              # Spec técnica completa (local, gitignored)
-│   ├── architecture.md      # Arquitectura P0
-│   ├── benchmarks.md        # Métricas medidas
-│   ├── reproducibility.md   # Pins, scripts, como verificar
-│   ├── spike-p0.md          # Relatório do spike comparativo (v86 vs c2w)
-│   └── evidence/            # JSON + screenshot do boot P0
-├── scripts/
-│   ├── build-rootfs.sh      # Fetch Alpine + verify + initramfs
-│   ├── build-runtime.sh     # Vendor v86 + BIOS
-│   └── dev.sh               # Servidor estático (legacy)
-├── .github/workflows/       # CI: build + smoke test
-├── LICENSE                  # AGPL-3.0
-├── package.json             # Workspaces + scripts
-└── scripts/test-browser.py  # Testes reais em Chromium
+├── apps/web/             Browser interface, worker and transfer protocol
+├── scripts/              Build, packaging and maintained browser tests
+├── scripts/guest/        Guest file-transfer helper
+├── runtime/              Generated runtime assets (ignored by Git)
+├── packages/             Reserved TypeScript interfaces and workspace packages
+├── recipes/              Declarative proposals; not all are implemented
+├── docs/                 Design records, evidence and release documentation
+├── .github/workflows/    Build and browser-test automation
+├── terminus.sh           Build, development and packaging launcher
+└── LICENSE               GNU AGPL v3
 ```
 
----
+## Roadmap
 
-## Roadmap (milestones)
+| Milestone | Status |
+|---|---|
+| P0: Alpine Linux boot in a browser worker | Implemented in Spike |
+| P1: Interactive terminal | Implemented in Forge |
+| P2: Immutable filesystem base with copy-on-write overlay | Planned |
+| P3: Optional offline package profiles | Limited profile support in Forge |
+| P4: Local file transfer with integrity checks | Implemented in Forge (1 MiB per file) |
+| P5: Resource controls | Partially implemented; guest process and CPU quotas remain planned |
+| P6: Further security review and threat modelling | Ongoing work; not an independent security audit |
+| P7: Public preview and documentation | Public preview available |
 
-| Fase | Entregável | Estado |
-|------|------------|--------|
-| **P0** | Runtime feasibility — v86 → Alpine → shell em worker | Done |
-| **P1** | Terminal — plain + xterm.js + stdin/stdout bridge | Forge |
-| **P2** | Filesystem — base imutável + overlay CoW + reset | Planeado |
-| **P3** | Package management — pacote offline limitado | Forge |
-| **P4** | File transfer — cópias locais, SHA-256, 1 MiB | Forge |
-| **P5** | Resource controls — RAM, buffers e timeout; quotas guest futuras | Parcial em Forge |
-| **P6** | Security review + threat model | Planeado |
-| **P7** | Public beta — site, docs, exemplos | Planeado |
+Further work includes improving the mobile interactive terminal, testing other browsers and expanding the offline profiles within the existing local-execution model.
 
----
+## Documentation
 
-## Documentação
+- [Forge release](docs/forge.md): current features, architecture and limits.
+- [Package provenance](docs/forge-packages.md): optional offline tools and their sources.
+- [Static deployment](docs/deployment.md): build, package and hosting instructions.
+- [Reproducibility](docs/reproducibility.md): dependency pins and build verification.
+- [Security and performance review](docs/security-performance.md): earlier review and hardening decisions.
+- [Benchmarks](docs/benchmarks.md) and [P0 spike](docs/spike-p0.md): historical measurements and prototype evidence.
+- [Original architecture](docs/architecture.md) and [design overview](docs/spec/README.md): historical design records; the Forge documentation describes the current implementation.
 
-| Ficheiro | Para quê |
-|----------|----------|
-| [`docs/spec/README.md`](docs/spec/README.md) | **Começa aqui** — visão geral legível (o que é, como funciona, receitas, decisões, métricas, roadmap) |
-| [`docs/SPEC.md`](docs/SPEC.md) | Spec técnica completa — decisions log, open questions, Appendix A–C (local, gitignored) |
-| [`docs/architecture.md`](docs/architecture.md) | Arquitectura P0 (diagramas, data flow, decisões locked) |
-| [`docs/benchmarks.md`](docs/benchmarks.md) | Métricas medidas (payload 13.7 MiB, boot ~31s, 256 MB RAM) |
-| [`docs/reproducibility.md`](docs/reproducibility.md) | Pins sha256, scripts, como verificar |
-| [`docs/spike-p0.md`](docs/spike-p0.md) | Spike comparativo v86 vs container2wasm (evidência D-006) |
-| [`docs/evidence/`](docs/evidence/) | `p0-v86-evidence.json` + `p0-v86-terminal.png` (boot real) |
+## Contributing
 
----
+The `develop` branch is the integration branch, `main` is reserved for releases, and `feat/*` is used for individual features. Open pull requests against `develop`, use Conventional Commits and include the relevant test results. Keep changes consistent with the local-execution and privacy boundaries described above.
 
-## Distribuição estática
+## Licence
 
-`./terminus.sh package` gera `dist/terminus-static.zip`, com assets, hashes e políticas HTTP para alojamento numa origem independente. Ver [deployment](docs/deployment.md). A publicação é manual e não executa código no servidor.
-
-## Segurança e desempenho
-
-Ver [revisão técnica](docs/security-performance.md), [benchmarks](docs/benchmarks.md) e [reprodutibilidade](docs/reproducibility.md).
-
-## Contribuir
-
-1. Lê a [`docs/spec/README.md`](docs/spec/README.md) — visão geral.
-2. A spec técnica (`docs/SPEC.md`) é a **fonte de verdade** — decisões, open questions, apêndices.
-3. Branches: `develop` = integração; `main` = releases; `feat/*` por feature (git-flow).
-4. Commits: **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`).
-5. CI: `.github/workflows/build.yml` reconstrói artefactos e corre testes de browser.
-6. PRs contra `develop`; merge `--no-ff`.
-
----
-
-## Licença
-
-**AGPL-3.0** — ver [`LICENSE`](LICENSE) e decisão [D-007](docs/SPEC.md#d-007).
-
-Binários vendored mantêm as suas licenças:
-- **v86** © copy.sh — BSD-2-Clause (`runtime/wasm/LICENSE.v86`)
-- **Alpine Linux** © Alpine contributors — GPL-2.0 (kernel) / MIT-ish (userland)
+terminus is licensed under the [GNU Affero General Public Licence v3 (AGPL-3.0)](LICENSE). Third-party components retain their respective licences. The static distribution includes the available licence notices and source references; see [Forge packages](docs/forge-packages.md) and [deployment](docs/deployment.md).
