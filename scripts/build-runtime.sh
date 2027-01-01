@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Build the WASM runtime layer (SPEC §5.1 runtime, D-001).
-#
-# v86 (BSDL-2, copy.sh) published on npm: pins libv86.js + v86.wasm + BIOS.
-# Outputs (gitignored):
-#   runtime/wasm/{libv86.js,v86.wasm,v86.d.ts,LICENSE.v86}
-#   runtime/wasm/src/          (TypeScript wrapper, lands P1)
+# Fetch pinned v86 runtime (BSD-2-Clause) and BIOS assets.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -23,7 +18,6 @@ fetch() {
   curl -fsSL --max-time 120 "$1" -o "$2.part" && mv "$2.part" "$2"
 }
 
-# BIOS
 fetch "$V86_RAW/seabios.bin" "$BIOS/seabios.bin"
 verify "$PIN_SEABIOS" "$BIOS/seabios.bin"
 fetch "$V86_RAW/vgabios.bin" "$BIOS/vgabios.bin"
@@ -43,5 +37,5 @@ cp "$TMP/package/v86.d.ts"         "$WASM/v86.d.ts"
 cp "$TMP/package/LICENSE"          "$WASM/LICENSE.v86"
 cp "$TMP/package/build/libv86.mjs" "$WASM/libv86.mjs"
 
-echo "✓ v86 runtime vendored: $(du -sh "$WASM" | cut -f1)"
+echo "[OK] v86 runtime vendored: $(du -sh "$WASM" | cut -f1)"
 echo "  $WASM (libv86.js, v86.wasm, LICENSE.v86)"

@@ -66,9 +66,9 @@ Cada receita = `environment.yaml` declarativo (base image + lista de pacotes `ap
 
 | Métrica | Valor | Target §6.1 |
 |---------|-------|-------------|
-| Payload cold cache | **13.7 MiB** | ≤ 25 MiB ✓ |
+| Payload cold cache | **13.7 MiB** | ≤ 25 MiB (pass) |
 | Boot cold → prompt | **≈ 31 s** | re-baselined (era 10 s) |
-| Guest RAM | 256 MiB | 256 MiB ✓ |
+| Guest RAM | 256 MiB | 256 MiB (pass) |
 | Erros durante boot | 0 | — |
 
 Evidência bruta: `docs/evidence/p0-v86-evidence.json` + `p0-v86-terminal.png`.

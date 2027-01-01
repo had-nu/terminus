@@ -1,6 +1,4 @@
-// @terminus/protocol — worker ↔ UI message types (SPEC §5.1).
-// P0 worker already implements this shape ad hoc; P1 moves it here so the
-// runtime worker + UI share one contract.
+// Reserved worker/UI protocol types; the current web runtime implements its own contract.
 
 export type WorkerToUI =
   | { type: "status"; phase: "initializing" | "booting" | "ready" | "destroyed" }

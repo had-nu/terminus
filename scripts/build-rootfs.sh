@@ -1,16 +1,5 @@
 #!/usr/bin/env bash
-# Build the terminus session rootfs (SPEC §9 filesystem model seed).
-#
-# Steps:
-#   1. Fetch + sha256-verify pinned Alpine x86 artifacts (SPEC §10.5, D-001 OQ-003:
-#      v86 emulates 32-bit x86 only, so use the Alpine `x86` port).
-#   2. Assemble an initramfs: Alpine minirootfs 3.22.8 + terminus /init
-#      that drops to /bin/sh on the serial console (console=ttyS0).
-#
-# Outputs (gitignored):
-#   runtime/alpine/out/vmlinuz-lts
-#   runtime/alpine/out/alpine-minirootfs-3.22.8-x86.tar.gz
-#   runtime/alpine/out/initramfs-p0.cpio.gz
+# Build verified Alpine x86 initramfs images for both guest profiles.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,7 +7,6 @@ OUT="$ROOT/runtime/alpine/out"
 BIOS="$ROOT/runtime/alpine/bios"
 mkdir -p "$OUT" "$BIOS"
 
-# --- Pins -------------------------------------------------------------------
 ALPINE_MIRROR="https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86"
 ALPINE_VERSION="3.22.8"
 
@@ -38,11 +26,8 @@ fetch "$ALPINE_MIRROR/alpine-minirootfs-$ALPINE_VERSION-x86.tar.gz" \
       "$OUT/alpine-minirootfs-$ALPINE_VERSION-x86.tar.gz"
 verify "$PIN_MINIROOTFS" "$OUT/alpine-minirootfs-$ALPINE_VERSION-x86.tar.gz"
 
-# --- Assemble initramfs, preserving ownership and modes from verified tar ----
+# Preserve ownership and modes from the verified rootfs.
 INIT="$OUT/terminus-init"
-# Minimal init: mount virtual filesystems, drop to a login shell on console.
-# console=ttyS0 (kernel cmdline) makes this the serial console. The kernel
-# already wired console fds to PID 1, so no settings/cttyhack is required.
 cat > "$INIT" <<'EOF'
 #!/bin/sh
 # terminus P0 init - drop to /bin/sh on serial console
@@ -83,5 +68,5 @@ python3 "$ROOT/scripts/make-initramfs.py" \
 bash "$ROOT/scripts/build-forge-packages.sh"
 python3 "$ROOT/scripts/make-initramfs.py" \
   "$OUT/alpine-minirootfs-$ALPINE_VERSION-x86.tar.gz" "$INIT" "$OUT/initramfs-forge-tools.cpio.gz" "$ROOT/scripts/guest/forge" "$ROOT/runtime/packages/locked"
-echo "✓ rootfs + initramfs built (tiny shell at $(du -h "$OUT/initramfs-p0.cpio.gz" | cut -f1))"
+echo "[OK] rootfs + initramfs built (tiny shell at $(du -h "$OUT/initramfs-p0.cpio.gz" | cut -f1))"
 echo "  $OUT/initramfs-p0.cpio.gz"
