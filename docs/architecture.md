@@ -31,14 +31,14 @@ architecture is deliberately small ([spec §3](../SPEC.md#3-architecture)):
 
 ## Data flow (P0, measured)
 
-1. Page load → worker `boot` → v86 fetches kernel/initramfs/wasm (13.7 MiB,
-   sha256-pinned, cached by the browser) → boots Alpine x86 (32-bit).
+1. User clicks Boot → worker `boot` → v86 fetches kernel/initramfs/wasm (13.7 MiB,
+   integrity-pinned, fetched from the local asset server) → boots Alpine x86 (32-bit).
 2. `serial0-output-byte` events are buffered and forwarded as `output` messages;
-   the banner line signals `ready` (boot_ms recorded, ~31 s cold in software
+   a rolling serial tail detects the actual shell prompt and signals `ready` (boot_ms recorded, ~31 s cold in software
    emulation).
 3. Keystrokes → `input` message → `serial0_send()` → guest stdin; stdout echoes
    back the same path (§3.3 step 2).
-4. destroy → `emulator.destroy()` → worker terminated → session gone.
+4. destroy → main thread immediately terminates the worker, clears transcript and input and enables a new boot.
 
 ## Key decisions locked
 
@@ -50,4 +50,5 @@ architecture is deliberately small ([spec §3](../SPEC.md#3-architecture)):
 ## Out of scope at P0
 
 React/xterm (P1), overlay FS (P2), `apk`/mirror (P3), file transfer (P4),
-resource limits (P5), security review (P6). See SPEC §10.
+guest process/CPU quotas (P5), full security review (P6). See SPEC §10.
+The local server binds to loopback and serves only a fixed asset allowlist, with CSP headers for both the page and worker. The worker has no guest network relay; the pinned v86 build needs a nested blob worker for timers. Both the worker buffer and main-thread transcript are bounded (64 KiB / 65,536 characters); one output batch is in flight at a time. This is a containment measure, not a proof of sandbox security.

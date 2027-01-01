@@ -1,24 +1,16 @@
 #!/usr/bin/env bash
 # TERMINUS - One-command launcher
-# Usage: curl -fsSL https://raw.githubusercontent.com/had-nu/terminus/main/terminus.sh | bash
-#        or: ./terminus.sh [build|dev|test|clean]
+# Usage: ./terminus.sh [build|dev|test|clean]
 
 set -euo pipefail
 
-# Handle both: ./terminus.sh and curl ... | bash
-if [[ -n "${BASH_SOURCE[0]:-}" && "${BASH_SOURCE[0]}" != "${0}" ]]; then
-    # Being sourced - do nothing
-    :
-elif [[ -n "${BASH_SOURCE[0]:-}" ]]; then
-    # Executed as script file
-    ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-    cd "$ROOT"
-else
-    # Piped to bash (curl ... | bash) - use temp dir
-    ROOT="$(mktemp -d)"
-    trap "rm -rf '$ROOT'" EXIT
-    cd "$ROOT"
+# Require a checked-out script; never execute a remote pipe as a launcher.
+if [[ "${BASH_SOURCE[0]:-}" != "$0" || ! -f "${BASH_SOURCE[0]:-}" ]]; then
+    echo "Clone the repository and run ./terminus.sh locally." >&2
+    exit 1
 fi
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT"
 
 # Colors
 GREEN='\033[0;32m'
@@ -34,16 +26,12 @@ err() { echo -e "${RED}[✗]${NC} $*"; }
 
 check_deps() {
     local missing=()
-    command -v node >/dev/null || missing+=("node")
-    command -v npm >/dev/null || missing+=("npm")
-    command -v curl >/dev/null || missing+=("curl")
-    command -v sha256sum >/dev/null || missing+=("sha256sum")
-    command -v tar >/dev/null || missing+=("tar")
-    command -v gzip >/dev/null || missing+=("gzip")
-    command -v cpio >/dev/null || missing+=("cpio")
+    for cmd in curl sha256sum sha512sum tar python3; do
+        command -v "$cmd" >/dev/null || missing+=("$cmd")
+    done
     if [ ${#missing[@]} -gt 0 ]; then
         err "Missing dependencies: ${missing[*]}"
-        echo "Install with: sudo apt-get install nodejs npm curl coreutils tar gzip cpio"
+        echo "Install with: sudo apt-get install curl coreutils tar python3"
         exit 1
     fi
 }
@@ -64,57 +52,36 @@ build_all() {
     log "Building TERMINUS (runtime + rootfs)..."
     build_runtime
     build_rootfs
+    sha256sum runtime/wasm/libv86.js runtime/wasm/v86.wasm \
+        runtime/alpine/bios/seabios.bin runtime/alpine/bios/vgabios.bin \
+        runtime/alpine/out/vmlinuz-lts runtime/alpine/out/initramfs-p0.cpio.gz > runtime/assets.sha256
     ok "Build complete"
 }
 
+ensure_build() {
+    if [ ! -f runtime/assets.sha256 ]; then
+        warn "Verified build manifest missing; building first."
+        build_all
+    else
+        sha256sum -c runtime/assets.sha256 || {
+            err "Build artifacts changed. Run ./terminus.sh clean then build."
+            exit 1
+        }
+    fi
+}
+
 start_dev() {
-    log "Starting dev server on http://localhost:5173/apps/web/index.html"
-    log "Press Ctrl+C to stop"
-    # Keep script alive while server runs
-    npx http-server -p 5173 -a 127.0.0.1 . &
-    SERVER_PID=$!
-    trap "kill $SERVER_PID 2>/dev/null; exit 0" INT TERM EXIT
-    wait $SERVER_PID
+    exec bash scripts/dev.sh 5173
 }
 
 run_tests() {
-    log "Running prompt tests..."
-    if [ ! -f "prompt-tests.js" ]; then
-        err "prompt-tests.js not found"
-        exit 1
-    fi
-    # Start server in background
-    npx http-server -p 5173 -a 127.0.0.1 . > /tmp/terminus-server.log 2>&1 &
-    SERVER_PID=$!
-    trap "kill $SERVER_PID 2>/dev/null" EXIT
-    sleep 3
-    node prompt-tests.js
+    python3 scripts/test-browser.py
 }
 
 clean_all() {
     log "Cleaning build artifacts..."
-    rm -rf runtime/alpine/out runtime/alpine/rootfs runtime/wasm/*.js runtime/wasm/*.wasm runtime/wasm/*.d.ts runtime/wasm/LICENSE.v86 runtime/wasm/src
+    rm -rf runtime/assets.sha256 runtime/alpine/out runtime/alpine/rootfs runtime/alpine/bios runtime/wasm/*.js runtime/wasm/*.wasm runtime/wasm/*.d.ts runtime/wasm/LICENSE.v86 runtime/wasm/src runtime/wasm/*.tgz
     ok "Cleaned"
-}
-
-install_github() {
-    log "Installing TERMINUS from GitHub..."
-    local tmpdir=$(mktemp -d)
-    trap "rm -rf $tmpdir" EXIT
-    cd "$tmpdir"
-    log "Downloading..."
-    curl -fsSL https://github.com/had-nu/terminus/archive/refs/heads/main.tar.gz | tar -xz
-    cd terminus-main
-    log "Building..."
-    bash scripts/build-runtime.sh
-    bash scripts/build-rootfs.sh
-    log "Starting server..."
-    npx http-server -p 5173 -a 127.0.0.1 . 2>/dev/null &
-    SERVER_PID=$!
-    sleep 3
-    log "TERMINUS running at http://localhost:5173/apps/web/index.html"
-    log "Press Ctrl+C to stop"
-    wait $SERVER_PID
 }
 
 case "${1:-dev}" in
@@ -124,41 +91,28 @@ case "${1:-dev}" in
         ;;
     dev)
         check_deps
-        if [ ! -f "runtime/wasm/v86.wasm" ] || [ ! -f "runtime/alpine/out/initramfs-p0.cpio.gz" ]; then
-            warn "Artifacts not found, building first..."
-            build_all
-        fi
+        ensure_build
         start_dev
         ;;
     test)
         check_deps
-        if [ ! -f "runtime/wasm/v86.wasm" ] || [ ! -f "runtime/alpine/out/initramfs-p0.cpio.gz" ]; then
-            warn "Artifacts not found, building first..."
-            build_all
-        fi
+        ensure_build
         run_tests
         ;;
     clean)
         clean_all
         ;;
-    install)
-        check_deps
-        install_github
-        ;;
     *)
         echo "TERMINUS - Disposable Alpine Linux in the browser"
         echo ""
-        echo "Usage: $0 {build|dev|test|clean|install}"
+        echo "Usage: $0 {build|dev|test|clean}"
         echo ""
         echo "Commands:"
         echo "  build    - Build runtime + rootfs (reproducible, sha256 verified)"
         echo "  dev      - Build if needed, then start dev server (default)"
         echo "  test     - Build if needed, run prompt tests"
         echo "  clean    - Remove all build artifacts"
-        echo "  install  - Download from GitHub, build, and run (no clone needed)"
         echo ""
-        echo "Quick start (no clone):"
-        echo "  curl -fsSL https://raw.githubusercontent.com/had-nu/terminus/main/terminus.sh | bash -s install"
         exit 1
         ;;
 esac

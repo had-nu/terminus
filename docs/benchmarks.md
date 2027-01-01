@@ -36,3 +36,34 @@ bash scripts/build-rootfs.sh && bash scripts/build-runtime.sh
 bash scripts/dev.sh 5173           # then open /apps/web/index.html
 # P0 harness: /tmp/opencode/p0test/collect-evidence.js (headless Chromium)
 ```
+## 2027-01-01 — same-host comparison (hardening pass)
+
+Environment: headless Chromium 138 and loopback HTTP; fresh browser context
+for each boot, alternating original and hardened UI on the same host. Both
+variants used the same pinned runtime and deterministic initramfs. Three
+runs each, ready timing from the Worker; the original detects a banner and
+the hardened variant waits for the actual prompt. These are local results,
+not a public-hosting or mobile benchmark.
+
+| Run | Original P0 (ms) | Hardened (ms) |
+|---|---:|---:|
+| 1 | 7056 | 6901 |
+| 2 | 6799 | 6484 |
+| 3 | 7822 | 7976 |
+| Median | 7056 | 6901 |
+
+Median difference ~2.2%, smaller than the observed variation. No claim of
+materially faster VM boot. Total response bytes roughly 14.33 MB (~13.67 MiB)
+for each complete session. The hardened page transfers only HTML/CSS/JS and
+allocates no guest memory until Boot. Both allocate 256 MiB after Boot.
+The transcript holds at most 65,536 characters plus omission notice, the
+serial queue 65,536 bytes plus one in-flight 4 KiB batch. A real Chromium
+regression verified bounded output, 320/390/960 px layout, cancellation,
+reset and local-only requests (blob timers are not network traffic).
+Observed destroy while finite high-volume output was running: 47–145 ms
+including UI test instrumentation. This is not a guest CPU or RAM benchmark.
+
+Run `./terminus.sh test` with Playwright and Chromium installed to repeat the
+current regression and collect boot timing. The original source remains
+available at develop commit `ddbf9ffef087a7b9b2865509fd33db81e81012eb`.
+Raw A/B result: [terminus-2027-01-01-ab.json](evidence/terminus-2027-01-01-ab.json).

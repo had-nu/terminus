@@ -12,9 +12,9 @@
   "scripts": {
     "build:rootfs": "bash scripts/build-rootfs.sh",
     "build:runtime": "bash scripts/build-runtime.sh",
-    "build:p0": "npm run build:rootfs && npm run build:runtime",
-    "dev": "bash scripts/dev.sh",
-    "test:p0": "node /tmp/opencode/p0test/collect-evidence.js /tmp/opencode/p0-evidence.png"
+    "build:p0": "bash terminus.sh build",
+    "dev": "bash terminus.sh dev",
+    "test:p0": "bash terminus.sh test"
   },
   "license": "AGPL-3.0"
 }

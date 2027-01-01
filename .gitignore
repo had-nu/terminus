@@ -24,3 +24,7 @@ docs/SPEC.md
 /tmp/
 *.log
 .DS_Store
+runtime/wasm/*.tgz
+
+__pycache__/
+runtime/assets.sha256

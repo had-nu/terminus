@@ -8,8 +8,8 @@
 ## O que é o TERMINUS?
 
 **Ambientes Alpine Linux descartáveis no browser.**
-- Sem instalação. Sem backend. Sem conta.
-- Abres a página → tens um shell root → fechas o separador → tudo desaparece.
+- Sem backend nem conta; build local requerido.
+- Abres a página → Boot → shell root no convidado → Destroy Session.
 
 ---
 
@@ -20,21 +20,21 @@
 │                    O TEU BROWSER                             │
 │  ┌──────────────────┐         ┌──────────────────────────┐  │
 │  │  Main Thread     │         │  Web Worker (isolado)    │  │
-│  │  (UI / xterm.js) │ ←──→    │  v86 (x86 → WASM JIT)    │  │
+│  │  (UI / JS) │ ←──→    │  v86 (x86 → WASM JIT)    │  │
 │  │                  │ postMsg │  Alpine kernel + initrd  │  │
 │  └──────────────────┘         │  serial console (ttyS0)  │  │
 │                               └──────────────────────────┘  │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-- **Main thread** = só UI (xterm.js, botões, estado de sessão).
+- **Main thread** = só UI (HTML/CSS/JS, botões, estado de sessão; xterm.js planejado).
 - **Web Worker** = runtime Linux completo (kernel 32-bit, userspace Alpine).
 - **Comunicação** = `postMessage` / `MessageChannel` (protótipo tipado em `packages/protocol`).
-- **Persistência** = zero. O worker morre → a sessão morre → nada fica no disco.
+- **Persistência de sessão** = nenhuma na aplicação. Não se garante eliminação segura de caches ou swap.
 
 ---
 
-## Receitas (environments prontos)
+## Receitas planeadas (ainda não executadas)
 
 | Receita | Para quê | Pacotes chave |
 |---------|----------|---------------|
@@ -60,7 +60,7 @@ Cada receita = `environment.yaml` declarativo (base image + lista de pacotes `ap
 
 ---
 
-## Métricas P0 (medidas)
+## Métricas históricas P0 (2026-09-23)
 
 | Métrica | Valor | Target §6.1 |
 |---------|-------|-------------|
@@ -80,11 +80,11 @@ Evidência bruta: `docs/evidence/p0-v86-evidence.json` + `p0-v86-terminal.png`.
 git clone <repo> && cd terminus
 
 # 2) Constrói artefactos (fetch + sha256 + initramfs + vendor v86)
-npm run build:p0
+./terminus.sh build
 
 # 3) Servidor estático
-npm run dev
-# → abre http://localhost:5173/apps/web/index.html
+./terminus.sh dev
+# → abre http://127.0.0.1:5173/apps/web/index.html e escolhe Boot
 ```
 
 Os scripts (`scripts/build-rootfs.sh`, `scripts/build-runtime.sh`) são **reprodutíveis**: pins com sha256, falham se o hash não bater.
@@ -117,7 +117,7 @@ Ver [App. C da spec](../SPEC.md#c-target-repository-structure) ou `docs/architec
 1. Lê a [spec técnica completa](../SPEC.md) — é a fonte de verdade.
 2. Branches: `develop` = integração; `main` = releases; `feat/*` por feature (git-flow).
 3. Commits: **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`).
-4. CI: `.github/workflows/build.yml` reconstrói artefactos e corre smoke test.
+4. CI: `.github/workflows/build.yml` reconstrói artefactos e corre testes reais em Chromium.
 5. PRs contra `develop`; merge `--no-ff`.
 
 ---
@@ -126,3 +126,4 @@ Ver [App. C da spec](../SPEC.md#c-target-repository-structure) ou `docs/architec
 
 **AGPL-3.0** — ver [LICENSE](../../LICENSE) e decisão [D-007](../SPEC.md#d-007).
 Binários vendored: v86 (BSD-2-Clause), Alpine kernel (GPL-2.0).
+Revisão de 2027-01-01: [desempenho e segurança](../security-performance.md). O runtime atual não tem relay de rede, upload/download nem instalação automática de receitas.

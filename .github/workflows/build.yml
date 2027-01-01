@@ -1,27 +1,27 @@
 name: build
-
 on:
   push:
     branches: [main, develop]
   pull_request:
-
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          node-version: 22
-
-      - name: Build rootfs + runtime (sha256-verified pins, SPEC §10.5)
+          persist-credentials: false
+      - name: Build from pinned sources twice
         run: |
-          npm run build:rootfs
-          npm run build:runtime
-
-      - name: Smoke test — initramfs is a valid newc cpio with an init script
+          ./terminus.sh build
+          cp runtime/assets.sha256 /tmp/terminus-assets.sha256
+          ./terminus.sh build
+          cmp /tmp/terminus-assets.sha256 runtime/assets.sha256
+      - name: Install browser test dependencies
         run: |
-          gzip -dc runtime/alpine/out/initramfs-p0.cpio.gz | cpio -it | grep -qE '(^|\s)init$'
-          test -s runtime/alpine/out/vmlinuz-lts
-          test -s runtime/wasm/v86.wasm
+          python3 -m pip install playwright==1.62.0
+          python3 -m playwright install --with-deps chromium
+      - name: Real browser regression
+        run: ./terminus.sh test

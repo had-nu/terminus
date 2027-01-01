@@ -1,0 +1,38 @@
+[
+  {
+    "variant": "baseline",
+    "iteration": 1,
+    "boot_ms": 7056,
+    "transfer_bytes": 14330642
+  },
+  {
+    "variant": "hardened",
+    "iteration": 1,
+    "boot_ms": 6901,
+    "transfer_bytes": 14332304
+  },
+  {
+    "variant": "baseline",
+    "iteration": 2,
+    "boot_ms": 6799,
+    "transfer_bytes": 14330642
+  },
+  {
+    "variant": "hardened",
+    "iteration": 2,
+    "boot_ms": 6484,
+    "transfer_bytes": 14332304
+  },
+  {
+    "variant": "baseline",
+    "iteration": 3,
+    "boot_ms": 7822,
+    "transfer_bytes": 14330642
+  },
+  {
+    "variant": "hardened",
+    "iteration": 3,
+    "boot_ms": 7976,
+    "transfer_bytes": 14332304
+  }
+]

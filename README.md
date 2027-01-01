@@ -6,8 +6,8 @@
 
 <p align="center">
   <strong>Ambientes Alpine Linux descartáveis no browser.</strong><br>
-  Sem instalação. Sem backend. Sem conta.<br>
-  Abres a página → tens um shell root → fechas o separador → tudo desaparece.
+  Sem backend. Sem conta. Build local.<br>
+  Abres a página → Boot → shell no convidado → Destroy Session.
 </p>
 
 <p align="center">
@@ -27,117 +27,59 @@
 
 ---
 
-## O que é
+## O que existe hoje
 
-O TERMINUS dá-te um **ambiente Linux completo no browser** — kernel Alpine 3.22 (x86), userspace com `apk`, `busybox`, ferramentas de rede e diagnóstico — tudo a correr num **Web Worker** via **v86** (emulador x86 → WASM JIT).
+O TERMINUS é um protótipo local de Alpine Linux 3.22 (x86), executado num
+Web Worker através de v86 (emulação x86 com WebAssembly). A interface é
+HTML, CSS e JavaScript, sem frameworks ou serviços externos. O ambiente
+arranca só quando o utilizador escolhe **Boot**.
 
-**Nada fica no teu disco. Nada sai do teu browser.**
+| Disponível | Ainda não implementado |
+|---|---|
+| Shell root no sistema convidado (Alpine i686) | Terminal completo com xterm.js e job control |
+| Kernel e BusyBox, com leitura e escrita na RAM do convidado | Instalação de pacotes, mirror local e receitas operacionais |
+| Ambiente sem relay de rede, sem backend | Transferência de ficheiros entre navegador e convidado |
+| Destruição imediata da sessão e limite do histórico | Isolamento formalmente avaliado para malware ou evidências sensíveis |
 
-| O que tens | O que NÃO tens |
-|------------|----------------|
-| Shell root (`/bin/sh`) funcional | Instalação, Docker, VM, conta |
-| `apk add nmap tcpdump strace` | Backend, base de dados, estado persistente |
-| Rede (loopback, DNS, HTTP) | Egresso livre — só assets de primeira parte |
-| Ficheiros, pipes, redirecção, job control | Garantia de performance nativa |
-| Receitas prontas (sec, forense, OSINT, etc.) | x86_64 (v86 é 32-bit only) |
-
-> **Nothing to install. Nothing to maintain. Nothing to clean up.**
-
----
+A sessão não é guardada pela aplicação. Fechar a página ou destruir o
+Worker elimina o estado ativo do convidado, mas não garante eliminação
+forense de caches, swap ou registos do próprio navegador e sistema operativo.
+Não utilizar este protótipo para executar malware nem importar informação sensível.
 
 ## Quickstart
 
-### Opção A: Um comando (sem clone, sem npm)
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/had-nu/terminus/main/terminus.sh | bash -s install
-```
-
-Abre `http://localhost:5173/apps/web/index.html` no browser.
-
----
-
-### Opção B: Clone + script único
+Requisitos de build: Bash, Python 3, curl, tar e coreutils. Não é necessário
+Docker, npm, root ou instalar uma VM no host.
 
 ```bash
 git clone https://github.com/had-nu/terminus.git
 cd terminus
-./terminus.sh              # build (se necessário) + dev server
+git switch develop
+./terminus.sh build
+./terminus.sh dev
 ```
 
-### Opção C: Comando a comando
+Abre `http://127.0.0.1:5173/apps/web/index.html` e escolhe **Boot**.
+O servidor local publica apenas os recursos necessários e escuta apenas
+na interface de loopback.
 
-```bash
-git clone https://github.com/had-nu/terminus.git
-cd terminus
-./terminus.sh build        # constrói runtime + rootfs (reprodutível, sha256)
-./terminus.sh dev          # servidor em http://localhost:5173
-./terminus.sh test         # corre testes de prompt (22 testes)
-./terminus.sh clean        # remove artefactos
+```sh
+cat /etc/alpine-release
+uname -m
+ls -la /proc/self/fd
+cat /proc/meminfo
 ```
 
-### 2. Abre no browser
+Para parar, escolhe **Destroy Session**. É possível cancelar o arranque
+ou destruir uma sessão ocupada; o conteúdo do terminal é limpo.
+Para reconstruir os artefactos, `./terminus.sh clean && ./terminus.sh build`.
 
-```
-http://localhost:5173/apps/web/index.html
-```
+## Receitas planeadas
 
-Vês o kernel a fazer boot (~30s primeira vez, ~8s com cache), aparece o prompt:
-
-```
-TERMINUS P0 - Alpine Linux 3.22.6 (x86)
-browser -> runtime -> Alpine -> /bin/sh
-/bin/sh: can't access tty; job control turned off
-terminus:~#
-```
-
-### 3. Usa
-
-```bash
-# Informação do sistema
-terminus:~# cat /etc/alpine-release
-3.22.6
-terminus:~# uname -m
-i686
-
-# Instala ferramentas (apk funciona offline com mirror local)
-terminus:~# apk add nmap tcpdump htop strace
-
-# Diagnóstico de rede
-terminus:~# tcpdump -i lo -n
-terminus:~# nmap -sS 127.0.0.1
-
-# Forense rápida
-terminus:~# ls -la /proc/self/fd
-terminus:~# cat /proc/meminfo
-```
-
-### 4. Destroi
-
-Botão **Destroy Session** na UI — ou fecha o separador. **Tudo desaparece.** Zero rasto.
-
----
-
-## Receitas (environments prontos)
-
-Cada receita = `environment.yaml` declarativo (base image + lista de pacotes `apk`). Carregas e tens o toolset pronto.
-
-| Receita | Foco | Pacotes-chave |
-|---------|------|---------------|
-| `network-research` | Reconhecimento de rede | `nmap`, `masscan`, `zmap`, `traceroute`, `dnsutils` |
-| `web-security` | Auditoria de apps web | `nikto`, `sqlmap`, `gobuster`, `ffuf`, `wafw00f` |
-| `malware-analysis` | Análise estática/dinâmica | `yara`, `binwalk`, `volatility3`, `radare2` |
-| `digital-forensics` | Forense de disco/memória | `sleuthkit`, `autopsy`, `volatility3`, `bulk-extractor` |
-| `osint` | Inteligência de fontes abertas | `theharvester`, `sherlock`, `social-analyzer`, `photon` |
-| `linux-fundamentals` | Aprender Linux | `vim`, `htop`, `man`, `bash-completion`, `lsof`, `strace` |
-
-```bash
-# Ver receitas disponíveis
-ls recipes/
-
-# Cada ficheiro .yaml é legível — base + packages
-cat recipes/web-security.yaml
-```
+Os seis YAML em `recipes/` são declarativos, não são executados pelo
+runtime atual. A integração de pacotes e o transporte de ficheiros são etapas
+separadas. O perfil forense deverá privilegiar análises offline, ficheiros
+de origem em leitura e saídas distintas.
 
 ---
 
@@ -148,17 +90,17 @@ cat recipes/web-security.yaml
 │                      O TEU BROWSER                           │
 │  ┌──────────────────┐         ┌──────────────────────────┐  │
 │  │  Main Thread     │         │  Web Worker (isolado)    │  │
-│  │  (UI / xterm.js) │ ←──→    │  v86 (x86 → WASM JIT)    │  │
+│  │  (UI / JS) │ ←──→    │  v86 (x86 → WASM JIT)    │  │
 │  │                  │ postMsg │  Alpine kernel + initrd  │  │
 │  └──────────────────┘         │  serial console (ttyS0)  │  │
 │                               └──────────────────────────┘  │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-- **Main thread** = só UI. React + xterm.js (P1), botões, estado de sessão.
+- **Main thread** = só UI. HTML/CSS/JavaScript, botões e estado de sessão; xterm.js é planeado.
 - **Web Worker** = runtime Linux completo. Kernel 32-bit, userspace Alpine, serial bridge.
 - **Comunicação** = `postMessage` / `MessageChannel` (protocolo tipado em `packages/protocol`).
-- **Persistência** = **zero**. Worker morre → sessão morre → nada no disco.
+- **Persistência de sessão** = nenhuma na aplicação; não constitui garantia de apagamento seguro no host.
 
 ---
 
@@ -166,18 +108,20 @@ cat recipes/web-security.yaml
 
 | Requisito | Mínimo |
 |-----------|--------|
-| Browser | Firefox 108+, Chrome 108+, Safari 16.4+, Edge 108+ |
+| Browser | Chromium testado; outros browsers por validar |
 | WASM | Sim (todos os browsers modernos) |
 | SharedArrayBuffer | **não necessário** (v86 não usa) |
 | COOP/COEP headers | **não necessário** |
-| Memória RAM | ~300 MB livres (256 MB guest + overhead) |
-| Rede | Apenas para carregar a página inicial (depois offline) |
+| Memória RAM | 256 MiB de memória guest + overhead do browser |
+| Rede | Assets locais no arranque; sem relay de rede do convidado |
 
 > **Nota:** v86 emula **x86 de 32-bit apenas** (Pentium 4-class). O Alpine `x86` (i686) é a porta suportada — não x86_64.
 
 ---
 
 ## Scripts disponíveis
+
+Para correr os testes, instala Playwright e Chromium num ambiente Python: `python3 -m pip install playwright==1.62.0` e `python3 -m playwright install chromium`. Em sistemas com Python gerido, usa um venv.
 
 | Comando | O que faz |
 |---------|-----------|
@@ -186,15 +130,14 @@ cat recipes/web-security.yaml
 | `./terminus.sh dev` | Servidor estático em `http://localhost:5173` |
 | `./terminus.sh test` | Corre testes de prompt (Playwright + Chromium) |
 | `./terminus.sh clean` | Remove artefactos de build |
-| `./terminus.sh install` | Baixa do GitHub, builda, e roda (sem clone) |
-| `npm run build:p0` | Constrói tudo via npm (rootfs + runtime) |
+| `npm run build:p0` | Alias para build completo (rootfs + runtime) |
 | `npm run build:rootfs` | Só rootfs/initramfs (fetch Alpine + assemble) |
-| `npm run build:runtime` | Só vendor v86 + BIOS (npm pack, verifica hash) |
-| `npm run dev` | Servidor estático via Python (legacy) |
+| `npm run build:runtime` | Só vendor v86 + BIOS (arquivo npm com SHA-512 fixo) |
+| `npm run dev` | Servidor estático local com allowlist e CSP |
 | `npm run test:p0` | Headless test (Playwright + Chromium) — evidência de boot |
 
 Os scripts de build são **reprodutíveis**:
-- Pins de versão + sha256 no topo de cada script
+- Pins de versão + SHA-256/SHA-512 no topo de cada script
 - Falham se o hash não bater (supply-chain protection)
 - Artefactos gerados em `runtime/` (gitignored — reconstrói com `./terminus.sh build`)
 
@@ -204,8 +147,8 @@ Os scripts de build são **reprodutíveis**:
 
 ```
 terminus/
-├── terminus.sh              # Launcher único (build, dev, test, install)
-├── apps/web/                # P0: vanilla spike (index.html + worker); P1: React + xterm.js
+├── terminus.sh              # Launcher único (build, dev, test, clean)
+├── apps/web/                # P0: interface vanilla; terminal completo planeado
 ├── runtime/
 │   ├── alpine/              # Kernel, initramfs, rootfs, BIOS (reconstruídos pelos scripts)
 │   ├── wasm/                # v86 runtime (vendored, pinned)
@@ -230,7 +173,7 @@ terminus/
 ├── .github/workflows/       # CI: build + smoke test
 ├── LICENSE                  # AGPL-3.0
 ├── package.json             # Workspaces + scripts
-└── prompt-tests.js          # Testes automatizados de prompt (22 testes)
+└── scripts/test-browser.py  # Testes reais em Chromium
 ```
 
 ---
@@ -264,13 +207,17 @@ terminus/
 
 ---
 
+## Segurança e desempenho
+
+Ver [revisão técnica](docs/security-performance.md), [benchmarks](docs/benchmarks.md) e [reprodutibilidade](docs/reproducibility.md).
+
 ## Contribuir
 
 1. Lê a [`docs/spec/README.md`](docs/spec/README.md) — visão geral.
 2. A spec técnica (`docs/SPEC.md`) é a **fonte de verdade** — decisões, open questions, apêndices.
 3. Branches: `develop` = integração; `main` = releases; `feat/*` por feature (git-flow).
 4. Commits: **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`).
-5. CI: `.github/workflows/build.yml` reconstrói artefactos e corre smoke test.
+5. CI: `.github/workflows/build.yml` reconstrói artefactos e corre testes de browser.
 6. PRs contra `develop`; merge `--no-ff`.
 
 ---
