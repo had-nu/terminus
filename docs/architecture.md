@@ -1,7 +1,7 @@
 # Architecture
 
 *Status: P0 snapshot — see [spike-p0.md](spike-p0.md) for measured evidence.
-For a human-readable overview, see [docs/spec/README.md](../spec/README.md).*
+For the implemented v0.2.0 architecture and its current limitations, see [Forge](forge.md). The diagrams below describe the historical P0 design.*
 
 terminus runs a disposable Alpine Linux userspace in the browser. The
 architecture is deliberately small ([spec §3](../SPEC.md#3-architecture)):

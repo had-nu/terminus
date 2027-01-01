@@ -1,0 +1,81 @@
+#!/bin/sh
+# Local, explicit transfer over the second virtual UART; no networking.
+set -eu
+LIMIT=1048576
+CHUNK=1024
+usage() { echo "Usage: forge import | forge export FILE" >&2; exit 2; }
+fail() { [ "${import_active:-0}" -eq 0 ] || printf 'X\n' >&3; echo "forge: $*" >&2; exit 1; }
+valid_name() {
+  case "$1" in ""|[!A-Za-z0-9]*|*[!A-Za-z0-9._-]*) return 1;; esac
+  [ "${#1}" -le 64 ]
+}
+valid_size() {
+  case "$1" in ""|*[!0-9]*) return 1;; esac
+  [ "${#1}" -le 7 ] && [ "$1" -le "$LIMIT" ]
+}
+valid_hash() {
+  case "$1" in ""|*[!0-9a-f]*) return 1;; esac
+  [ "${#1}" -eq 64 ]
+}
+hash_file() { sha256sum "$1" | cut -d ' ' -f 1; }
+mode=${1:-}
+case "$mode" in
+  import) [ "$#" -eq 1 ] || usage;;
+  export) [ "$#" -eq 2 ] || usage;;
+  *) usage;;
+esac
+mkdir -p /work/inbox /work/outbox
+lock=/run/forge.lock
+mkdir "$lock" 2>/dev/null || fail "another transfer is active"
+tmp=
+trap 'rm -rf "$lock"; [ -z "$tmp" ] || rm -f "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+stty -F /dev/ttyS1 raw -echo -ixon -ixoff clocal || fail "transfer device unavailable"
+exec 3<>/dev/ttyS1
+if [ "$mode" = import ]; then
+  printf 'I\n' >&3
+  IFS=' ' read -r -t 20 code size expected name <&3 || fail "no staged file"
+  [ "$code" = OK ] || fail "select a file in the browser first"
+  import_active=1
+  valid_size "$size" && valid_hash "$expected" && valid_name "$name" || fail "invalid transfer metadata"
+  dst="/work/inbox/$name"
+  [ ! -e "$dst" ] && [ ! -L "$dst" ] || fail "destination exists; move it before importing again"
+  tmp=$(mktemp /work/inbox/.forge.XXXXXX)
+  left=$size
+  while [ "$left" -gt 0 ]; do
+    n=$CHUNK; [ "$left" -ge "$n" ] || n=$left
+    printf 'R\n' >&3
+    timeout 20 dd bs="$n" count=1 iflag=fullblock <&3 >>"$tmp" 2>/dev/null || fail "transfer interrupted"
+    left=$((left-n))
+  done
+  actual=$(hash_file "$tmp")
+  [ "$(wc -c <"$tmp")" -eq "$size" ] && [ "$actual" = "$expected" ] || fail "integrity check failed"
+  chmod 0444 "$tmp"
+  # Atomic no-overwrite publication via hard link.
+  ln "$tmp" "$dst" || fail "destination exists"
+  rm -f "$tmp"; tmp=
+  printf 'K %s\n' "$actual" >&3
+  import_active=0
+  echo "Imported $size bytes: $dst"
+  echo "SHA-256: $actual"
+else
+  src=$2
+  [ -f "$src" ] && [ ! -L "$src" ] || fail "choose a regular file, not a symlink"
+  name=$(basename -- "$src")
+  valid_name "$name" || fail "use a filename of 1-64 letters, digits, dot, underscore or hyphen"
+  size=$(wc -c <"$src")
+  valid_size "$size" || fail "file exceeds 1 MiB"
+  # Use a frozen copy so size, digest and sent bytes are from the same material.
+  tmp=$(mktemp /work/.forge.XXXXXX)
+  dd if="$src" of="$tmp" bs=4096 count=257 2>/dev/null || fail "cannot read file"
+  size=$(wc -c <"$tmp"); valid_size "$size" || fail "file exceeds 1 MiB"
+  expected=$(hash_file "$tmp")
+  printf 'E %s %s %s\n' "$size" "$expected" "$name" >&3
+  IFS= read -r -t 20 code <&3 || fail "arm export in the browser first"
+  [ "$code" = OK ] || fail "export not armed or rejected"
+  timeout 60 cat "$tmp" >&3 || fail "transfer interrupted"
+  IFS= read -r -t 30 code <&3 || fail "browser did not confirm integrity"
+  [ "$code" = OK ] || fail "browser rejected export"
+  echo "Ready to download $size bytes: $name"
+  echo "SHA-256: $expected"
+fi

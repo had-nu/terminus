@@ -55,12 +55,33 @@ mount -t tmpfs tmpfs /dev/shm 2>/dev/null
 mount -t tmpfs tmpfs /tmp 2>/dev/null
 mount -t tmpfs tmpfs /run 2>/dev/null
 hostname terminus
+mkdir -p /work/inbox /work/outbox
 echo ""
-echo "terminus P0 - Alpine Linux $(cat /etc/alpine-release 2>/dev/null || echo '?') (x86)"
+echo "terminus v0.2.0 Forge - Alpine Linux $(cat /etc/alpine-release 2>/dev/null || echo '?') (x86)"
 echo "browser -> runtime -> Alpine -> /bin/sh"
-exec /bin/sh -l
+if [ -d /opt/forge/packages ]; then
+  echo "Verifying and installing offline Alpine packages..."
+  # The guest is deliberately ephemeral. This option only permits local APKs;
+  # it does not disable package signature verification.
+  if apk verify /opt/forge/packages/*.apk && apk add --force-non-repository --no-network --no-cache --repositories-file /dev/null --no-scripts /opt/forge/packages/*.apk; then
+    echo "Forensic profile ready: file, nano, jq, openssl"
+  else
+    echo "Forensic profile installation failed; base shell remains available."
+  fi
+fi
+export TERM=xterm
+stty rows 24 cols 80 clocal <&0 2>/dev/null || true
+# Keep PID 1 alive and create a real controlling terminal for foreground jobs.
+while true; do
+  setsid /bin/sh -c 'exec /bin/sh -l </dev/ttyS0 >/dev/ttyS0 2>&1'
+  echo "Session shell exited. Starting a new shell."
+  sleep 1
+done
 EOF
 python3 "$ROOT/scripts/make-initramfs.py" \
-  "$OUT/alpine-minirootfs-$ALPINE_VERSION-x86.tar.gz" "$INIT" "$OUT/initramfs-p0.cpio.gz"
+  "$OUT/alpine-minirootfs-$ALPINE_VERSION-x86.tar.gz" "$INIT" "$OUT/initramfs-p0.cpio.gz" "$ROOT/scripts/guest/forge"
+bash "$ROOT/scripts/build-forge-packages.sh"
+python3 "$ROOT/scripts/make-initramfs.py" \
+  "$OUT/alpine-minirootfs-$ALPINE_VERSION-x86.tar.gz" "$INIT" "$OUT/initramfs-forge-tools.cpio.gz" "$ROOT/scripts/guest/forge" "$ROOT/runtime/packages/locked"
 echo "✓ rootfs + initramfs built (tiny shell at $(du -h "$OUT/initramfs-p0.cpio.gz" | cut -f1))"
 echo "  $OUT/initramfs-p0.cpio.gz"

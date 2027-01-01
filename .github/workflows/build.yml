@@ -8,7 +8,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -25,6 +25,12 @@ jobs:
           python3 -m playwright install --with-deps chromium
       - name: Real browser regression
         run: ./terminus.sh test
+      - name: Forge transfer protocol and browser regressions
+        run: |
+          node scripts/test-transfer-protocol.js
+          python3 scripts/test-forge.py
+          python3 scripts/test-interactive.py
+          python3 scripts/test-profiles.py
       - name: Assemble and test static distribution
         run: |
           ./terminus.sh package

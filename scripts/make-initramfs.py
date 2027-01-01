@@ -13,7 +13,7 @@ def write_entry(out, ino, name, mode, uid, gid, data):
     out.write(header + name + b"\0" * (-(len(header) + len(name)) % 4))
     out.write(data + b"\0" * (-len(data) % 4))
 
-def build(source, init, target):
+def build(source, init, target, guest=None, packages=None):
     temporary = target.with_suffix(".tmp")
     try:
         with tarfile.open(source) as tar, temporary.open("wb") as raw, gzip.GzipFile(
@@ -39,7 +39,22 @@ def build(source, init, target):
                 write_entry(out, ino, name, mode | member.mode, member.uid, member.gid, data)
                 ino += 1
             write_entry(out, ino, "init", stat.S_IFREG | 0o755, 0, 0, init.read_bytes())
-            write_entry(out, ino + 1, "TRAILER!!!", 0, 0, 0, b"")
+            ino += 1
+            if guest:
+                path = "usr/local/bin/forge"
+                if path in seen:
+                    raise ValueError(f"Unexpected existing helper: {path}")
+                write_entry(out, ino, path, stat.S_IFREG | 0o755, 0, 0, guest.read_bytes())
+                ino += 1
+            if packages:
+                for directory in ("opt", "opt/forge", "opt/forge/packages"):
+                    if directory not in seen:
+                        write_entry(out, ino, directory, stat.S_IFDIR | 0o755, 0, 0, b"")
+                        ino += 1
+                for apk in sorted(packages.glob("*.apk")):
+                    write_entry(out, ino, "opt/forge/packages/"+apk.name, stat.S_IFREG | 0o444, 0, 0, apk.read_bytes())
+                    ino += 1
+            write_entry(out, ino, "TRAILER!!!", 0, 0, 0, b"")
         temporary.replace(target)
     finally:
         temporary.unlink(missing_ok=True)

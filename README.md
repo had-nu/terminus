@@ -27,24 +27,24 @@
 
 ---
 
-## O que existe hoje
+## v0.2.0 — Forge
 
-O terminus é um protótipo local de Alpine Linux 3.22.8 (x86), executado num
-Web Worker através de v86 (emulação x86 com WebAssembly). A interface é
-HTML, CSS e JavaScript, sem frameworks ou serviços externos. O ambiente
-arranca só quando o utilizador escolhe **Boot**.
+O terminus é uma máquina virtual Alpine Linux descartável no navegador,
+executada num Web Worker através de v86/WebAssembly. O ambiente arranca sob
+pedido, sem backend, conta ou relay de rede.
 
-| Disponível | Ainda não implementado |
+| Funcionalidade | Forge |
 |---|---|
-| Shell root no sistema convidado (Alpine i686) | Terminal completo com xterm.js e job control |
-| Kernel e BusyBox, com leitura e escrita na RAM do convidado | Instalação de pacotes, mirror local e receitas operacionais |
-| Ambiente sem relay de rede, sem backend | Transferência de ficheiros entre navegador e convidado |
-| Destruição imediata da sessão e limite do histórico | Isolamento formalmente avaliado para malware ou evidências sensíveis |
+| Linux Essentials | BusyBox, edição com vi, hashing, hex, strings e utilitários de shell |
+| Digital Forensics | Perfil opcional com file, nano, jq e OpenSSL, instalados de APKs assinados offline |
+| Terminal | Modo simples ou interativo com xterm.js, TTY, Ctrl+C e histórico da sessão |
+| Ficheiros | Importação/exportação explícita até 1 MiB, SHA-256 e cópias na RAM do convidado |
+| Desempenho | 128 ou 256 MiB de memória guest; assets imutáveis com caminhos por hash |
 
-A sessão não é guardada pela aplicação. Fechar a página ou destruir o
-Worker elimina o estado ativo do convidado, mas não garante eliminação
-forense de caches, swap ou registos do próprio navegador e sistema operativo.
-Não utilizar este protótipo para executar malware nem importar informação sensível.
+O descarte elimina o estado ativo da VM e os buffers da aplicação, mas não
+constitui eliminação forense de caches, swap ou registos do dispositivo.
+Não utilizar para executar malware nem tratar evidências sensíveis num
+computador que não se controla.
 
 ## Quickstart
 
@@ -74,12 +74,31 @@ Para parar, escolhe **Destroy Session**. É possível cancelar o arranque
 ou destruir uma sessão ocupada; o conteúdo do terminal é limpo.
 Para reconstruir os artefactos, `./terminus.sh clean && ./terminus.sh build`.
 
-## Receitas planeadas
+## Transferência de ficheiros
 
-Os seis YAML em `recipes/` são declarativos, não são executados pelo
-runtime atual. A integração de pacotes e o transporte de ficheiros são etapas
-separadas. O perfil forense deverá privilegiar análises offline, ficheiros
-de origem em leitura e saídas distintas.
+Depois de Boot, abre **Local file transfer**. Seleciona o ficheiro e
+**Stage import**; no terminal executa:
+
+```sh
+forge import
+ls -l /work/inbox
+sha256sum /work/inbox/ficheiro.bin
+```
+
+A cópia importada fica em modo de leitura no convidado. Para editar, cria
+uma cópia de trabalho, ou gera um documento novo com **Interactive terminal**.
+
+```sh
+cp /work/inbox/ficheiro.bin /work/outbox/copia.bin
+vi /work/outbox/notas.txt
+```
+
+Para exportar, escolhe **Arm export** e executa
+`forge export /work/outbox/notas.txt`. Confirma a dimensão e SHA-256, e
+clica **Download file**. O ficheiro é descarregado no dispositivo local.
+Guarda as saídas antes de destruir a sessão.
+
+Ver [Forge](docs/forge.md) para limites, arquitetura, testes e riscos.
 
 ---
 
@@ -90,14 +109,14 @@ de origem em leitura e saídas distintas.
 │                      O TEU BROWSER                           │
 │  ┌──────────────────┐         ┌──────────────────────────┐  │
 │  │  Main Thread     │         │  Web Worker (isolado)    │  │
-│  │  (UI / JS) │ ←──→    │  v86 (x86 → WASM JIT)    │  │
+│  │  (UI / JS + xterm opcional) │ ←──→    │  v86 (x86 → WASM JIT)    │  │
 │  │                  │ postMsg │  Alpine kernel + initrd  │  │
 │  └──────────────────┘         │  serial console (ttyS0)  │  │
 │                               └──────────────────────────┘  │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-- **Main thread** = só UI. HTML/CSS/JavaScript, botões e estado de sessão; xterm.js é planeado.
+- **Main thread** = só UI. HTML/CSS/JavaScript, botões, estado de sessão e xterm.js sob pedido.
 - **Web Worker** = runtime Linux completo. Kernel 32-bit, userspace Alpine, serial bridge.
 - **Comunicação** = `postMessage` / `MessageChannel` (protocolo tipado em `packages/protocol`).
 - **Persistência de sessão** = nenhuma na aplicação; não constitui garantia de apagamento seguro no host.
@@ -112,7 +131,7 @@ de origem em leitura e saídas distintas.
 | WASM | Sim (todos os browsers modernos) |
 | SharedArrayBuffer | **não necessário** (v86 não usa) |
 | COOP/COEP headers | **não necessário** |
-| Memória RAM | 256 MiB de memória guest + overhead do browser |
+| Memória RAM | 128 ou 256 MiB de memória guest + overhead do browser |
 | Rede | Assets locais no arranque; sem relay de rede do convidado |
 
 > **Nota:** v86 emula **x86 de 32-bit apenas** (Pentium 4-class). O Alpine `x86` (i686) é a porta suportada — não x86_64.
@@ -148,7 +167,7 @@ Os scripts de build são **reprodutíveis**:
 ```
 terminus/
 ├── terminus.sh              # Launcher único (build, dev, test, clean)
-├── apps/web/                # P0: interface vanilla; terminal completo planeado
+├── apps/web/                # Forge: interface vanilla e terminal xterm opcional
 ├── runtime/
 │   ├── alpine/              # Kernel, initramfs, rootfs, BIOS (reconstruídos pelos scripts)
 │   ├── wasm/                # v86 runtime (vendored, pinned)
@@ -183,11 +202,11 @@ terminus/
 | Fase | Entregável | Estado |
 |------|------------|--------|
 | **P0** | Runtime feasibility — v86 → Alpine → shell em worker | Done |
-| **P1** | Terminal — React + xterm.js + stdin/stdout bridge | Proximo |
+| **P1** | Terminal — plain + xterm.js + stdin/stdout bridge | Forge |
 | **P2** | Filesystem — base imutável + overlay CoW + reset | Planeado |
-| **P3** | Package management — `apk` via mirror/local repo | Planeado |
-| **P4** | File transfer — upload/download | Planeado |
-| **P5** | Resource controls — mem, processos, timeout | Planeado |
+| **P3** | Package management — pacote offline limitado | Forge |
+| **P4** | File transfer — cópias locais, SHA-256, 1 MiB | Forge |
+| **P5** | Resource controls — RAM, buffers e timeout; quotas guest futuras | Parcial em Forge |
 | **P6** | Security review + threat model | Planeado |
 | **P7** | Public beta — site, docs, exemplos | Planeado |
 

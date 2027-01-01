@@ -1,5 +1,7 @@
 # terminus — Specificação Amigável
 
+> Este documento descreve o desenho original do P0. Para o estado implementado da v0.2.0, ver [Forge](../forge.md).
+>
 > A versão técnica completa (decisions log, open questions, Appendix A–C) vive em
 > [`docs/SPEC.md`](../SPEC.md) — este ficheiro é um resumo legível para humanos.
 

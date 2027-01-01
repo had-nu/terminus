@@ -4,6 +4,7 @@ import hashlib
 import shutil
 import zipfile
 import sys
+import json
 from serve import ASSETS, CSP
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,15 +13,35 @@ ZIP = ROOT / "dist" / "terminus-static.zip"
 if OUT.exists():
     shutil.rmtree(OUT)
 OUT.mkdir(parents=True)
+asset_map={}
 for path in sorted(ASSETS):
     source = ROOT / path.lstrip("/")
     if not source.is_file():
         raise FileNotFoundError(source)
-    target = OUT / path.lstrip("/")
+    relative=path.lstrip("/")
+    if path.startswith("/runtime/"):
+        digest=hashlib.sha256(source.read_bytes()).hexdigest()
+        relative=f"runtime/immutable/{digest}/{source.name}"
+        asset_map[path.lstrip("/")]=relative
+    target = OUT / relative
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
     if target.stat().st_size >= 25 * 1024 * 1024:
         raise ValueError(f"Static asset exceeds provider limit: {path}")
+
+# Content-addressed runtime assets are immutable across releases. The worker/page
+# remain revalidated and select the exact revision by path, not by mutable naming.
+worker_path=OUT/"apps/web/p0-worker.js"
+worker=worker_path.read_text()
+old='const asset = path => new URL(path, root).href;'
+assert old in worker
+worker_path.write_text(worker.replace(old,'const immutableAssets = Object.freeze('+json.dumps(asset_map,sort_keys=True)+');\nconst asset = path => new URL(immutableAssets[path] || path, root).href;',1))
+page_path=OUT/"apps/web/p0-page.js"
+page=page_path.read_text()
+for path in ("runtime/terminal/xterm.css","runtime/terminal/xterm.js"):
+    assert "../../"+path in page
+    page=page.replace("../../"+path,"../../"+asset_map[path])
+page_path.write_text(page)
 
 (OUT / "index.html").write_text("""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -37,17 +58,26 @@ headers = [
     "  Cross-Origin-Resource-Policy: same-origin",
     "  Cross-Origin-Opener-Policy: same-origin",
     "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()",
-    "  Cache-Control: no-cache",
+
 ]
+headers += ["", "/runtime/immutable/*", "  Cache-Control: public, max-age=31536000, immutable",
+            "", "/apps/web/*", "  Cache-Control: no-cache",
+            "", "/SHA256SUMS", "  Cache-Control: no-cache"]
 for path in ("/", "/index.html", "/apps/web", "/apps/web/", "/apps/web/index.html", "/404.html"):
-    headers += ["", path, "  Content-Security-Policy: " + CSP]
+    policy = CSP.replace("style-src 'self';", "style-src 'self'; style-src-elem 'self' 'unsafe-inline';") if path.startswith("/apps/web") else CSP
+    headers += ["", path, "  Content-Security-Policy: " + policy]
+    if path in ("/","/index.html","/apps/web","/404.html"):
+        headers.append("  Cache-Control: no-cache")
 headers += ["", "/apps/web/p0-worker.js", "  Content-Security-Policy: " + CSP.replace("worker-src 'self';", "worker-src 'self' blob:;")]
 (OUT / "_headers").write_text("\n".join(headers) + "\n")
 (OUT / "licenses").mkdir()
 shutil.copyfile(ROOT / "LICENSE", OUT / "licenses" / "terminus-AGPL-3.0.txt")
 shutil.copyfile(ROOT / "runtime/wasm/LICENSE.v86", OUT / "licenses" / "v86.txt")
+shutil.copyfile(ROOT / "runtime/terminal/LICENSE.xterm", OUT / "licenses" / "xterm.txt")
+shutil.copyfile(ROOT / "docs/forge-packages.md", OUT / "licenses" / "forge-packages.txt")
 (OUT / "licenses" / "sources.txt").write_text(
     "terminus source & build scripts: https://github.com/had-nu/terminus\n"
+    "xterm.js source: https://github.com/xtermjs/xterm.js (6.0.0)\n"
     "v86 source: https://github.com/copy/v86 (npm v86@0.5.553)\n"
     "Alpine Linux 3.22.8 x86: https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86/\n"
     "Alpine package build sources: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.22-stable\n"

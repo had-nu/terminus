@@ -52,9 +52,12 @@ build_all() {
     log "Building terminus (runtime + rootfs)..."
     build_runtime
     build_rootfs
+    bash scripts/build-terminal.sh
     sha256sum runtime/wasm/libv86.js runtime/wasm/v86.wasm \
         runtime/alpine/bios/seabios.bin runtime/alpine/bios/vgabios.bin \
-        runtime/alpine/out/vmlinuz-lts runtime/alpine/out/initramfs-p0.cpio.gz > runtime/assets.sha256
+        runtime/alpine/out/vmlinuz-lts runtime/alpine/out/initramfs-p0.cpio.gz \
+        runtime/terminal/xterm.js runtime/terminal/xterm.css \
+        runtime/alpine/out/initramfs-forge-tools.cpio.gz > runtime/assets.sha256
     ok "Build complete"
 }
 
@@ -80,7 +83,7 @@ run_tests() {
 
 clean_all() {
     log "Cleaning build artifacts..."
-    rm -rf runtime/assets.sha256 runtime/alpine/out runtime/alpine/rootfs runtime/alpine/bios runtime/wasm/*.js runtime/wasm/*.wasm runtime/wasm/*.d.ts runtime/wasm/LICENSE.v86 runtime/wasm/src runtime/wasm/*.tgz
+    rm -rf runtime/terminal runtime/packages runtime/assets.sha256 runtime/alpine/out runtime/alpine/rootfs runtime/alpine/bios runtime/wasm/*.js runtime/wasm/*.wasm runtime/wasm/*.d.ts runtime/wasm/LICENSE.v86 runtime/wasm/src runtime/wasm/*.tgz
     ok "Cleaned"
 }
 

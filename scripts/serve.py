@@ -8,9 +8,9 @@ import mimetypes
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = {
     "/apps/web/index.html", "/apps/web/p0.css", "/apps/web/p0-page.js",
-    "/apps/web/p0-worker.js", "/runtime/wasm/libv86.js", "/runtime/wasm/v86.wasm",
+    "/apps/web/p0-worker.js", "/apps/web/forge-transfer.js", "/runtime/terminal/xterm.js", "/runtime/terminal/xterm.css", "/runtime/wasm/libv86.js", "/runtime/wasm/v86.wasm",
     "/runtime/alpine/bios/seabios.bin", "/runtime/alpine/bios/vgabios.bin",
-    "/runtime/alpine/out/vmlinuz-lts", "/runtime/alpine/out/initramfs-p0.cpio.gz",
+    "/runtime/alpine/out/vmlinuz-lts", "/runtime/alpine/out/initramfs-p0.cpio.gz", "/runtime/alpine/out/initramfs-forge-tools.cpio.gz",
 }
 CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; "
        "style-src 'self'; worker-src 'self'; connect-src 'self'; "
@@ -19,6 +19,8 @@ CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; "
 class Handler(BaseHTTPRequestHandler):
     def end_headers(self):
         policy = CSP
+        if urlsplit(self.path).path == "/apps/web/index.html":
+            policy = CSP.replace("style-src 'self';", "style-src 'self'; style-src-elem 'self' 'unsafe-inline';")
         if urlsplit(self.path).path == "/apps/web/p0-worker.js":
             # v86 uses a nested blob worker for timers. Main page stays self-only.
             policy = policy.replace("worker-src 'self';", "worker-src 'self' blob:;")

@@ -3,21 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>terminus — P0 Runtime Feasibility Spike</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>terminus — v0.2.0 Forge</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-elem 'self' 'unsafe-inline'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <link rel="stylesheet" href="./p0.css">
 </head>
 <body>
   <header>
-    <span>terminus <span class="hint">p0 spike — v86 / Alpine x86</span></span>
+    <span>terminus <span class="hint">v0.2.0 Forge · browser VM</span></span>
     <span id="status">ready to boot</span>
     <span class="session" id="session-id"></span>
   </header>
 
   <div id="term" aria-label="Terminal output" tabindex="0"></div>
+  <div id="interactive-shell" hidden aria-label="Interactive terminal"><div id="xterm-host"></div></div>
 
+  <details id="files-panel">
+    <summary>Local file transfer <span class="hint">1 MiB per file · no server upload</span></summary>
+    <div class="transfer-row">
+      <label for="import-file">Choose file</label>
+      <input id="import-file" type="file" disabled>
+      <button id="stage-import" disabled>Stage import</button>
+      <button id="arm-export" disabled>Arm export</button>
+      <button id="download-export" disabled>Download file</button>
+      <button id="cancel-transfer" disabled>Cancel transfer</button>
+    </div>
+    <p id="transfer-status" role="status">Boot the VM to transfer files. Import: run <code>forge import</code>. Export: run <code>forge export FILE</code>.</p>
+    <p class="hint">Files are copied, not shared with the host. Save exported files before destroying the session. Imported copies go to /work/inbox.</p>
+  </details>
+  <div id="boot-options">
+    <label>Profile <select id="profile"><option value="base">Linux Essentials</option><option value="tools">Digital Forensics</option></select></label>
+    <label>Guest memory <select id="memory"><option value="256">256 MiB (standard)</option><option value="128">128 MiB (light)</option></select></label>
+  </div>
   <div id="bar">
     <input id="input" placeholder="type a command and press Enter" autocomplete="off" spellcheck="false" maxlength="4096" disabled>
+    <button id="toggle-terminal" disabled>Interactive terminal</button>
+    <button id="interrupt-btn" disabled>Ctrl+C</button>
     <button id="boot-btn">Boot</button>
     <button id="destroy-btn" class="danger" disabled>Destroy Session</button>
   </div>

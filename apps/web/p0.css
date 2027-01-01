@@ -40,3 +40,22 @@
 
 #input { min-width: 0; }
 @media (max-width: 540px) { header, #bar { flex-wrap: wrap; } #input { flex-basis: 100%; } }
+
+#files-panel { border-top: 1px solid #1d2530; padding: 8px 16px; max-width: 100%; }
+#files-panel summary { cursor: pointer; font-size: 13px; }
+.transfer-row { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-top: .65rem; }
+.transfer-row input { min-width: 0; max-width: 100%; }
+.transfer-row button { font-size: 12px; }
+#transfer-status { font-size: 12px; overflow-wrap: anywhere; margin: .45rem 0; }
+#transfer-status.error { color: #e06c75; }
+#transfer-status.ok { color: #59c27b; }
+#term { min-height: 0; }
+body { height: 100dvh; }
+
+#interactive-shell { flex: 1; min-height: 0; overflow: auto; padding: 8px; }
+#interactive-shell[hidden], #term[hidden], #input[hidden] { display: none; }
+#xterm-host { min-width: 640px; }
+#bar { flex-wrap: wrap; }
+
+#boot-options { display:flex; flex-wrap:wrap; gap:.7rem; padding: 6px 16px; border-top: 1px solid #1d2530; font-size:12px; }
+#boot-options select { background:#131820;color:#d7dde4;border:1px solid #263041;border-radius:4px;padding:.3rem;max-width:100%;font:inherit; }

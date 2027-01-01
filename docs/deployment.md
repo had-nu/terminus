@@ -43,7 +43,8 @@ and Worker (not only the HTML meta policy):
 ```sh
 curl -fsSI https://YOUR-ISOLATED-HOST/apps/web/
 curl -fsSI https://YOUR-ISOLATED-HOST/apps/web/p0-worker.js
-curl -fsSI https://YOUR-ISOLATED-HOST/runtime/wasm/v86.wasm
+curl -fsS https://YOUR-ISOLATED-HOST/SHA256SUMS
+# Check the listed runtime/immutable/<sha256>/v86.wasm path for application/wasm.
 ```
 
 The document CSP permits first-party workers only; the worker's policy also
@@ -51,11 +52,12 @@ allows its nested blob timer. The wasm MIME type must be application/wasm.
 Boot, exercise synthetic shell commands, cancel boot, destroy, reset and
 verify requests in browser devtools. Do not claim security until the actual
 deployed headers and behavior have been checked. The public beta remains a
-preview for benign use only; no file upload, guest network relay, or malware
-execution. Confirm all third-party binary redistribution and corresponding
+preview for benign use only; transfers are explicit and browser-local via a virtual serial port; no guest network relay or malware execution. Confirm all third-party binary redistribution and corresponding
 source obligations before public release; upstream source pointers and
 available licenses are in `licenses/`.
 
 GitHub Pages under the portfolio's account shares host origin irrespective
 of path and does not provide equivalent configurable Worker response CSP;
 the existing feat/pages-deploy branch is not used.
+
+Forge stores immutable runtime files under content-addressed paths with long-lived cache headers; HTML and interface scripts revalidate. The page alone permits xterm-generated inline style elements, while script CSP remains self-only plus WebAssembly. Verify the actual deployed CSP and Redirection behaviour.

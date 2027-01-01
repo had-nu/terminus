@@ -28,3 +28,6 @@ runtime/wasm/*.tgz
 
 __pycache__/
 runtime/assets.sha256
+runtime/terminal/
+
+runtime/packages/
