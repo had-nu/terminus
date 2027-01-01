@@ -25,3 +25,16 @@ jobs:
           python3 -m playwright install --with-deps chromium
       - name: Real browser regression
         run: ./terminus.sh test
+      - name: Assemble and test static distribution
+        run: |
+          ./terminus.sh package
+          python3 scripts/test-static.py
+          sha256sum dist/terminus-static.zip > dist/terminus-static.zip.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: terminus-static
+          path: |
+            dist/terminus-static.zip
+            dist/terminus-static.zip.sha256
+          retention-days: 14
+          compression-level: 0

@@ -17,6 +17,36 @@ let dropped = 0;
 let scheduled = false;
 let awaitingAck = false;
 let tail = "";
+// Plain-text terminal: preserve UTF-8 but suppress terminal control sequences
+// across message boundaries; no OSC title/clipboard/hyperlink processing.
+let ansi = "text";
+function sanitize(text) {
+  let result = "";
+  for (const ch of text) {
+    const n = ch.codePointAt(0);
+    if (ansi === "stringEscape") {
+      ansi = ch === "\\" ? "text" : "string";
+    } else if (ansi === "string") {
+      if (ch === "\x07" || n === 0x9c) ansi = "text";
+      else if (ch === "\x1b") ansi = "stringEscape";
+    } else if (ansi === "csi") {
+      if (n >= 0x40 && n <= 0x7e) ansi = "text";
+      else if (ch === "\x1b") ansi = "escape";
+    } else if (ansi === "escapeIntermediate") {
+      if (n >= 0x30 && n <= 0x7e) ansi = "text";
+    } else if (ansi === "escape") {
+      if (ch === "[") ansi = "csi";
+      else if ("]P^_X".includes(ch)) ansi = "string";
+      else if (n >= 0x20 && n <= 0x2f) ansi = "escapeIntermediate";
+      else ansi = "text";
+    } else if (ch === "\x1b") ansi = "escape";
+    else if (n === 0x9b) ansi = "csi";
+    else if ([0x90, 0x98, 0x9d, 0x9e, 0x9f].includes(n)) ansi = "string";
+    else if (ch === "\n" || ch === "\r" || ch === "\t" || (n >= 0x20 && !(n >= 0x7f && n <= 0x9f))) result += ch;
+  }
+  return result;
+}
+
 function post(msg) { self.postMessage(msg); }
 
 function schedule() {
@@ -30,7 +60,7 @@ function flush() {
   const count = Math.min(BATCH, length);
   const prefix = dropped ? "[Output omitted while terminal was busy]\n" : "";
   dropped = 0;
-  const data = prefix + decoder.decode(buf.subarray(0, count), { stream: true });
+  const data = prefix + sanitize(decoder.decode(buf.subarray(0, count), { stream: true }));
   buf.copyWithin(0, count, length);
   length -= count;
   awaitingAck = true;

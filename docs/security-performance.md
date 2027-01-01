@@ -40,4 +40,4 @@ This pass restores and validates the original dependency pins; it does not
 claim those versions are current or vulnerability-free. The official Alpine
 release directory lists 3.22.8 and the official npm registry lists v86
 0.5.553 on 2027-01-01. The baseline uses Alpine 3.22.6 and v86 0.5.462.
-Upgrade and re-pin them in a separate, verified change before public deployment.
+A subsequent change pins these new versions and repeats the browser tests. See deployment.md. This still does not establish a complete dependency vulnerability audit.

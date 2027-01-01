@@ -4,12 +4,12 @@
 # Steps:
 #   1. Fetch + sha256-verify pinned Alpine x86 artifacts (SPEC §10.5, D-001 OQ-003:
 #      v86 emulates 32-bit x86 only, so use the Alpine `x86` port).
-#   2. Assemble an initramfs: Alpine minirootfs 3.22.6 + TERMINUS /init
+#   2. Assemble an initramfs: Alpine minirootfs 3.22.8 + TERMINUS /init
 #      that drops to /bin/sh on the serial console (console=ttyS0).
 #
 # Outputs (gitignored):
 #   runtime/alpine/out/vmlinuz-lts
-#   runtime/alpine/out/alpine-minirootfs-3.22.6-x86.tar.gz
+#   runtime/alpine/out/alpine-minirootfs-3.22.8-x86.tar.gz
 #   runtime/alpine/out/initramfs-p0.cpio.gz
 set -euo pipefail
 
@@ -20,10 +20,10 @@ mkdir -p "$OUT" "$BIOS"
 
 # --- Pins -------------------------------------------------------------------
 ALPINE_MIRROR="https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86"
-ALPINE_VERSION="3.22.6"
+ALPINE_VERSION="3.22.8"
 
-PIN_VMLINUZ="67656fdddd9a55719a92ae190003b761263953b221a9a6f5e770ca9dc04d54de"
-PIN_MINIROOTFS="664ff599815a9dd0a181495776ef388e73eccbc1d5b4a165b485347879c18ae8"
+PIN_VMLINUZ="a52cd5b52a0a41cd2683d5b9cc9c71dde69c69fa16b91c437808ab844be5ae69"
+PIN_MINIROOTFS="8e30123124a53fde96125d4c45818f1c20adfcc32c7de7bfb0e3bc7c1b4d8f6e"
 
 verify() { echo "$1  $2" | sha256sum -c -; }
 fetch() {

@@ -12,7 +12,7 @@ WASM="$ROOT/runtime/wasm"
 BIOS="$ROOT/runtime/alpine/bios"
 mkdir -p "$WASM" "$BIOS"
 
-V86_VERSION="0.5.462"
+V86_VERSION="0.5.553"
 V86_RAW="https://raw.githubusercontent.com/copy/v86/b8a39b11dd2076870699e6cac053556271b9bfab/bios"
 
 PIN_SEABIOS="73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98"
@@ -30,7 +30,7 @@ fetch "$V86_RAW/vgabios.bin" "$BIOS/vgabios.bin"
 verify "$PIN_VGABIOS" "$BIOS/vgabios.bin"
 
 # Pin the actual registry archive, not only its mutable registry metadata.
-PIN_V86_SHA512="68a3d7ec3773a8028546fda898392a4a3bb4b84ce53b1ce8f8823cd89e544fbfad64db1ba00ea4c9a36af4d2809f1be8f61ce927c7508fbbdcbdccf427b23640"
+PIN_V86_SHA512="1ecdb786d447ed336eb462f5f1dd7b0f9c07d296cef5abee2aa77df1c1b2f8f34145f0c927a4b1597b928da88c0aeb74cd0d2fe7d8b97fa163a50a7b4f23f95b"
 ARCHIVE="$WASM/v86-$V86_VERSION.tgz"
 fetch "https://registry.npmjs.org/v86/-/v86-$V86_VERSION.tgz" "$ARCHIVE"
 echo "$PIN_V86_SHA512  $ARCHIVE" | sha512sum -c -

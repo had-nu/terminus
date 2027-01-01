@@ -29,7 +29,7 @@
 
 ## O que existe hoje
 
-O TERMINUS é um protótipo local de Alpine Linux 3.22 (x86), executado num
+O TERMINUS é um protótipo local de Alpine Linux 3.22.8 (x86), executado num
 Web Worker através de v86 (emulação x86 com WebAssembly). A interface é
 HTML, CSS e JavaScript, sem frameworks ou serviços externos. O ambiente
 arranca só quando o utilizador escolhe **Boot**.
@@ -206,6 +206,10 @@ terminus/
 | [`docs/evidence/`](docs/evidence/) | `p0-v86-evidence.json` + `p0-v86-terminal.png` (boot real) |
 
 ---
+
+## Distribuição estática
+
+`./terminus.sh package` gera `dist/terminus-static.zip`, com assets, hashes e políticas HTTP para alojamento numa origem independente. Ver [deployment](docs/deployment.md). A publicação é manual e não executa código no servidor.
 
 ## Segurança e desempenho
 

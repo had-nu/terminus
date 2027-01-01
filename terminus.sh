@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # TERMINUS - One-command launcher
-# Usage: ./terminus.sh [build|dev|test|clean]
+# Usage: ./terminus.sh [build|dev|test|package|clean]
 
 set -euo pipefail
 
@@ -99,18 +99,24 @@ case "${1:-dev}" in
         ensure_build
         run_tests
         ;;
+    package)
+        check_deps
+        ensure_build
+        python3 scripts/package-static.py
+        ;;
     clean)
         clean_all
         ;;
     *)
         echo "TERMINUS - Disposable Alpine Linux in the browser"
         echo ""
-        echo "Usage: $0 {build|dev|test|clean}"
+        echo "Usage: $0 {build|dev|test|package|clean}"
         echo ""
         echo "Commands:"
         echo "  build    - Build runtime + rootfs (reproducible, sha256 verified)"
         echo "  dev      - Build if needed, then start dev server (default)"
         echo "  test     - Build if needed, run prompt tests"
+        echo "  package  - Prepare static hosting archive"
         echo "  clean    - Remove all build artifacts"
         echo ""
         exit 1

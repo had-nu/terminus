@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     assert not any("/runtime/" in u for u in requests)
     print("PASS lazy runtime boot", flush=True)
     assert page.request.get(base+"/.git/config").status == 404
-    assert page.request.get(base+"/runtime/wasm/v86-0.5.462.tgz").status == 404
+    assert page.request.get(base+"/runtime/wasm/v86-0.5.553.tgz").status == 404
     assert "worker-src 'self' blob:" in page.request.get(base+"/apps/web/p0-worker.js").headers["content-security-policy"]
     assert "worker-src 'self';" in page.request.get(url).headers["content-security-policy"]
     print("PASS static asset allowlist and separate CSP headers", flush=True)
@@ -43,11 +43,32 @@ with sync_playwright() as pw:
     expect(page.locator("#status")).to_contain_text("environment ready", timeout=120000)
     print("BOOT", page.locator("#status").inner_text(), "wall_s", round(time.monotonic()-t,3), "response_bytes", sum(sizes), flush=True)
     command(page, "printf 'terminus_%s\\n' OK", "terminus_OK")
-    command(page, "uname -m; cat /etc/alpine-release", "3.22.6")
+    command(page, "test \"$(uname -m)\" = i686 && test \"$(cat /etc/alpine-release)\" = 3.22.8 && printf 'platform_%s\\n' OK", "platform_OK")
+    # Transfer actual legacy command cases, testing unique markers and exit status rather than echoed input.
+    for name, check in [
+        ("shell", 'test -n "$0"'),
+        ("cwd", 'test "$(pwd)" = /root || test "$(pwd)" = /'),
+        ("directories", 'test -d /bin && test -d /etc && test -d /proc'),
+        ("apk", 'apk --version >/dev/null'),
+        ("processes", 'ps >/dev/null'),
+        ("memory", 'grep -q "^MemTotal:" /proc/meminfo'),
+        ("pipe", 'test "$(printf "one\\ntwo\\n" | grep one)" = one'),
+        ("environment", 'test -n "$HOME" && test -n "$PATH"'),
+        ("file", 'printf data >/tmp/testfile && test "$(cat /tmp/testfile)" = data'),
+        ("and", 'true && true'),
+        ("or", 'false || true'),
+        ("subshell", '(test 1 = 1)'),
+        ("substitution", 'test "$(echo 42)" = 42'),
+        ("loop", 'test "$(for i in 1 2 3; do printf "%s" "$i"; done)" = 123'),
+    ]:
+        command(page, f"({check}) && printf '{name}_%s\\n' OK", f"{name}_OK")
+    print("PASS 14 migrated legacy shell cases",flush=True)
     command(page, "printf 'secret' >/tmp/session_marker; printf 'created_%s\\n' OK", "created_OK")
     command(page, "printf '<script>%s</script>\\n' X", "<script>X</script>")
     assert not page.locator("#term script").count()
-    print("PASS shell commands and literal output", flush=True)
+    command(page, "printf '\\033[31mcolor_%s\\033[0m\\n' OK", "\ncolor_OK\n")
+    assert "\x1b" not in page.locator("#term").inner_text()
+    print("PASS shell commands, ANSI filtering and literal output", flush=True)
     # Exercise transcript limit independently of the serial hardware speed.
     page.evaluate("append('x'.repeat(200000))")
     assert len(page.locator("#term").inner_text()) <= 65600
